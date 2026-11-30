@@ -74,7 +74,7 @@ export function Dashboard() {
 
       <p role="note" className="mb-5 flex items-start gap-2 rounded-lg bg-sun-soft p-3 text-[13px] leading-relaxed">
         <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-        <span><strong>Sample data.</strong> Downloads and earnings for live listings are demo figures, not real money. Earnings = Pass downloads × ≈{formatRp(PER_DOWNLOAD_PAYOUT)}, your share of the {CREATOR_PERCENT}% creator pool (assumes {EST_PASS_DOWNLOADS_PER_SUBSCRIBER} downloads per subscriber per month). Nothing is paid out.</span>
+        <span><strong>Pilot not launched yet.</strong> Live listings have no downloads or earnings so far. Earnings = Pass downloads × ≈{formatRp(PER_DOWNLOAD_PAYOUT)}, your share of the {CREATOR_PERCENT}% creator pool (assumes {EST_PASS_DOWNLOADS_PER_SUBSCRIBER} downloads per subscriber per month). Nothing is paid out.</span>
       </p>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">

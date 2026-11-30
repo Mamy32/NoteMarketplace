@@ -45,7 +45,7 @@ export function Library() {
 
   const empty: Record<Tab, { title: string; text: string; cta: string; to: string }> = {
     all: { title: 'Your library is empty', text: 'Notes you get or buy show up here, ready to open.', cta: 'Explore notes', to: '/explore' },
-    pass: { title: 'No Pass notes yet', text: 'With BombaNotes Pass you can add any paid note to your library, read it and download it.', cta: hasPass(s) ? 'Browse Pass notes' : 'Get BombaNotes Pass', to: hasPass(s) ? '/explore?price=pass' : '/subscribe' },
+    pass: { title: 'No Pass notes yet', text: 'With Student Pass you can add any paid note to your library, read it and download it.', cta: hasPass(s) ? 'Browse Pass notes' : 'Get Student Pass', to: hasPass(s) ? '/explore?price=pass' : '/subscribe' },
     free: { title: 'No free notes yet', text: 'Free notes you add are saved here with one click, no checkout.', cta: 'Browse free notes', to: '/explore?price=free' },
     recent: { title: 'Nothing opened recently', text: 'Open any note from your library and it will appear here so you can pick up where you left off.', cta: 'Go to all notes', to: '' },
   };

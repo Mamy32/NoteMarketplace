@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CATALOG, CATEGORIES, UNIVERSITIES } from '../data';
+
+const LISTED_UNIVERSITIES = UNIVERSITIES.filter((u) => CATALOG.some((n) => n.university === u));
 import { Icon } from '../components/Icon';
 import { NoteCard } from '../components/NoteCard';
 import { EmptyState, PageHeader } from '../components/ui';
@@ -68,7 +70,7 @@ export function Explore() {
         <label htmlFor="f-uni" className="label">University</label>
         <select id="f-uni" className="input" value={f.uni} onChange={(e) => update({ uni: e.target.value })}>
           <option value="">All universities</option>
-          {UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}
+          {LISTED_UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}
         </select>
       </div>
       <div>

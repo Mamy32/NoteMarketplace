@@ -70,7 +70,7 @@ export function NoteCard({ note, variant = 'card' }: Props) {
       <div className={`flex flex-col p-4 ${featured ? 'sm:p-6' : 'flex-1'}`}>
         <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-70">
           {note.courseCode}
-          {featured && <span className="ml-2 text-coral-dark">· Trending this week</span>}
+          {featured && <span className="ml-2 text-coral-dark">· New this term</span>}
         </p>
         <h3 className={`mt-1 font-bold leading-snug ${featured ? 'text-2xl sm:text-[26px]' : 'clamp-2 text-[16px]'}`}>
           <Link
@@ -87,9 +87,13 @@ export function NoteCard({ note, variant = 'card' }: Props) {
         </p>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">
           <Rating rating={note.rating} count={note.reviewCount} />
-          <span className="inline-flex items-center gap-1 text-[13px] text-ink-70">
-            <Icon name="download" size={14} /> {formatCount(note.downloads)}
-          </span>
+          {note.downloads > 0 ? (
+            <span className="inline-flex items-center gap-1 text-[13px] text-ink-70">
+              <Icon name="download" size={14} /> {formatCount(note.downloads)}
+            </span>
+          ) : (
+            <span className="rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink">New</span>
+          )}
         </div>
         {featured && (
           <div className="mt-5 flex items-center gap-3">

@@ -128,7 +128,7 @@ export function BottomNav() {
 export function DemoStrip() {
   return (
     <div className="bg-ink px-4 py-1.5 text-center text-[11.5px] font-medium leading-snug text-paper/90 sm:text-xs">
-      Demo prototype · All notes, names, prices and statistics are fictional · Payments are simulated
+      Pilot prototype · Real BINUS courses and Student Pass pricing · Seller names and note pages are samples · Payments are simulated
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function Footer() {
             Prototype for demonstration. Free notes for everyone; {PASS_NAME} is {formatRp(PASS_PRICE)}/month for every paid note. {100 - COMMISSION_PERCENT}% of Pass revenue goes to creators; BombaNotes keeps {COMMISSION_PERCENT}%.
           </p>
         </div>
-        <FooterCol title="Students" links={[['Explore notes', '/explore'], ['BombaNotes Pass', '/subscribe'], ['My Library', '/library']]} />
+        <FooterCol title="Students" links={[['Explore notes', '/explore'], [PASS_NAME, '/subscribe'], ['My Library', '/library']]} />
         <FooterCol title="Creators" links={[['Sell your notes', '/sell'], ['Seller dashboard', '/dashboard'], ['Demo profile', '/profile']]} />
       </div>
     </footer>

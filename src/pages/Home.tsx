@@ -3,7 +3,7 @@ import { CATALOG, CATEGORIES, catalogNote } from '../data';
 import { Cover, MotifIcon, PALETTES } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { NoteCard, NoteRow } from '../components/NoteCard';
-import { COMMISSION_PERCENT, CREATOR_PERCENT, EST_PASS_DOWNLOADS_PER_SUBSCRIBER, PASS_NAME, PASS_PRICE, passSplit } from '../config';
+import { COMMISSION_PERCENT, CREATOR_PERCENT, EST_PASS_DOWNLOADS_PER_SUBSCRIBER, PASS_NAME, PASS_PRICE, PILOT_UNIVERSITY, VALIDATION, passSplit } from '../config';
 import { formatRp, timeAgo } from '../lib/format';
 import { Link, navigate } from '../lib/router';
 import { isOwned, resolveNote, useAppState } from '../store/store';
@@ -72,7 +72,7 @@ function HeroSearch() {
       </div>
       <p className="mt-3 text-[13px] text-ink-70">
         Try:{' '}
-        {['Database', 'DSA', 'Machine Learning', 'React'].map((t, i) => (
+        {['Database', 'Programming', 'Calculus', 'Networking', 'Machine Learning'].map((t, i) => (
           <span key={t}>
             {i > 0 && <span aria-hidden="true"> · </span>}
             <Link to={`/explore?q=${encodeURIComponent(t)}`} className="font-semibold text-ink underline decoration-coral decoration-2 underline-offset-4">
@@ -87,7 +87,7 @@ function HeroSearch() {
 
 export function Home() {
   const s = useAppState();
-  const popular = [...CATALOG].sort((a, b) => b.weeklyDownloads - a.weeklyDownloads).slice(0, 5);
+  const popular = [...CATALOG].sort((a, b) => b.weeklyDownloads - a.weeklyDownloads || b.publishedAt.localeCompare(a.publishedAt)).slice(0, 5);
   const continueItems = s.recent
     .map((r) => ({ r, note: resolveNote(r.noteId, s) }))
     .filter((x) => x.note && isOwned(x.r.noteId, s))
@@ -100,7 +100,7 @@ export function Home() {
       <section className="border-b-2 border-ink bg-paper" aria-labelledby="hero-title">
         <div className="container-page grid items-center gap-10 py-10 md:grid-cols-[1.05fr_1fr] md:py-14">
           <div>
-            <p className="eyebrow mb-4">Student notes · Indonesian CS courses</p>
+            <p className="eyebrow mb-4">Student notes · {PILOT_UNIVERSITY} pilot</p>
             <h1 id="hero-title" className="text-[44px] font-extrabold leading-[0.96] sm:text-6xl lg:text-[68px]">
               Good notes.
               <br />
@@ -111,7 +111,7 @@ export function Home() {
                 </svg>
               </span>
             </h1>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-70">Find student-made study guides for your next class, quiz, or exam.</p>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-70">Notes for your exact course and lecturer, written by students who already took it.</p>
             <HeroSearch />
             <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/explore" className="btn btn-primary btn-lg">
@@ -124,6 +124,29 @@ export function Home() {
             <p className="mt-4 text-[13px] text-ink-70">Free notes for everyone. One {PASS_NAME} ({formatRp(PASS_PRICE)}/month) unlocks and downloads every paid note.</p>
           </div>
           <HeroComposition />
+        </div>
+      </section>
+
+      {/* Validation */}
+      <section className="border-b-2 border-ink bg-ink text-paper" aria-labelledby="val-title">
+        <div className="container-page py-6">
+          <h2 id="val-title" className="eyebrow mb-3 !text-paper/70">What students told us</h2>
+          <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {[
+              { v: String(VALIDATION.interviews), l: 'student interviews about how they study for exams' },
+              { v: `${VALIDATION.surveyYes}/${VALIDATION.surveyTotal}`, l: `said they would pay ${formatRp(VALIDATION.testedPrice)}/month (stated, not yet paid)` },
+              { v: '1', l: `pilot course at ${PILOT_UNIVERSITY} before we scale` },
+              { v: VALIDATION.binusStudents, l: `${PILOT_UNIVERSITY} students in our first market` },
+            ].map((x) => (
+              <div key={x.l}>
+                <dt className="sr-only">{x.l}</dt>
+                <dd>
+                  <span className="block font-display text-3xl font-extrabold leading-none text-sun">{x.v}</span>
+                  <span className="mt-1.5 block text-[13px] leading-snug text-paper/80">{x.l}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
@@ -164,8 +187,8 @@ export function Home() {
       <section className="container-page pt-16" aria-labelledby="pop-title">
         <div className="mb-5 flex items-end justify-between gap-4">
           <div>
-            <p className="eyebrow mb-1.5">Trending now</p>
-            <h2 id="pop-title" className="text-2xl font-extrabold sm:text-3xl">Popular this week</h2>
+            <p className="eyebrow mb-1.5">{PILOT_UNIVERSITY} courses</p>
+            <h2 id="pop-title" className="text-2xl font-extrabold sm:text-3xl">New this term</h2>
           </div>
           <Link to="/explore" className="link hidden text-sm sm:inline">See all notes</Link>
         </div>
@@ -211,7 +234,7 @@ export function Home() {
         <h2 id="value-title" className="sr-only">Why BombaNotes</h2>
         <ol className="grid gap-4 md:grid-cols-3">
           {[
-            { n: '01', icon: 'search', t: 'Find notes by course', d: 'Search by course code, topic or university. Every note is tied to a real class, so you skip the guesswork.' },
+            { n: '01', icon: 'search', t: 'Find notes by course', d: 'Search by course code or topic. Every note is tied to a real BINUS course, so you skip the guesswork.' },
             { n: '02', icon: 'eye', t: 'Preview, then unlock', d: `Read sample pages first. If the explanations click, one ${PASS_NAME} (${formatRp(PASS_PRICE)}/month) unlocks, reads and downloads every paid note.` },
             { n: '03', icon: 'wallet', t: 'Share knowledge and earn', d: `List your own original notes. ${CREATOR_PERCENT}% of Pass revenue goes to creators, shared by downloads. Free notes are welcome too.` },
           ].map((v) => (

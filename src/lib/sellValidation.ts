@@ -28,7 +28,7 @@ export function validateStep(step: number, d: SellDraft): Errors {
     if (t.length < 8) e.title = 'Give your note a descriptive title (at least 8 characters).';
     else if (t.length > 100) e.title = 'Keep the title under 100 characters.';
     if (!d.university) e.university = 'Choose your university.';
-    if (d.courseName.trim().length < 3) e.courseName = 'Enter the course name, e.g. Database Systems.';
+    if (d.courseName.trim().length < 3) e.courseName = 'Enter the course name, e.g. Database Technology.';
     if (!/^[A-Za-z]{2,5}\d{3,5}$/.test(d.courseCode.trim().replace(/\s+/g, ''))) e.courseCode = 'Use a course code like COMP6799 (letters, then digits).';
     if (!d.semester) e.semester = 'Choose the semester you took the course.';
     if (!d.category) e.category = 'Choose a subject category.';

@@ -7,9 +7,9 @@ export const BRAND = {
   tagline: 'Your campus knowledge, all in one place.',
 };
 
-/** BombaNotes Pass: one subscription that unlocks reading and downloading of every Pass note. */
-export const PASS_NAME = 'BombaNotes Pass';
-export const PASS_PRICE = 15000; // Rp per month
+/** Student Pass: one subscription that unlocks reading and downloading of every Pass note. */
+export const PASS_NAME = 'Student Pass';
+export const PASS_PRICE = 25000; // Rp per month (proposed price from the validation deck)
 export const PASS_DAYS = 30;
 
 /** Share of Pass revenue kept by BombaNotes. The rest goes to the creator pool. */
@@ -30,6 +30,19 @@ export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 export const MAX_PDF_MB = 10;
 
 export const CURRENT_TERM = '2026/27 Odd';
+
+/** Pilot scope and customer-validation results (Entrepreneurship Hatchery deck). */
+export const PILOT_UNIVERSITY = 'BINUS University';
+export const VALIDATION = {
+  interviews: 20,
+  surveyYes: 20,
+  surveyTotal: 20,
+  testedPrice: 25000,
+  /** Stated willingness only. No real payment has been collected yet. */
+  paymentProven: false,
+  binusStudents: '50,000+',
+  indonesiaStudents: '10.75m',
+};
 
 export interface PassSplit {
   price: number;

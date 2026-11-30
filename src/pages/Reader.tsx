@@ -44,7 +44,7 @@ export function Reader({ id }: { id: string }) {
           icon="lock"
           action={owned ? <Link to={`/subscribe?note=${id}`} className="btn btn-primary">Renew Pass</Link> : <Link to={`/note/${id}`} className="btn btn-primary">View note</Link>}
         >
-          {owned ? 'Renew BombaNotes Pass to read and download this note again.' : 'Add it to your library first (free notes are one click, Pass notes need BombaNotes Pass), then you can read it here.'}
+          {owned ? 'Renew Student Pass to read and download this note again.' : 'Add it to your library first (free notes are one click, Pass notes need Student Pass), then you can read it here.'}
         </EmptyState>
       </main>
     );

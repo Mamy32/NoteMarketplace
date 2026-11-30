@@ -10,7 +10,7 @@ import { getState, hasPass, reloadFromStorage } from '../store/store';
 const go = (path: string) => {
   window.location.hash = '#' + path;
 };
-const TITLE = 'Database Systems — SQL & Normalization Guide';
+const TITLE = 'Database Technology — SQL & Normalization Guide';
 
 describe('search, filters and sorting', () => {
   it('matches title, subject, course code and keywords', () => {
@@ -29,8 +29,8 @@ describe('search, filters and sorting', () => {
     const f = (p: Partial<typeof DEFAULT_FILTERS>) => filterNotes(CATALOG, { ...DEFAULT_FILTERS, ...p });
     expect(f({ cat: 'networking' }).every((n) => n.category === 'networking')).toBe(true);
     expect(f({ uni: 'Telkom University' })).toHaveLength(0);
-    expect(f({ uni: 'Universitas Indonesia' }).every((n) => n.university === 'Universitas Indonesia')).toBe(true);
-    expect(f({ course: 'Database Systems' })).toHaveLength(3);
+    expect(f({ uni: 'BINUS University' })).toHaveLength(CATALOG.length);
+    expect(f({ course: 'Database Technology' })).toHaveLength(3);
     expect(f({ price: 'free' }).every((n) => n.access === 'free')).toBe(true);
     expect(f({ price: 'pass' }).every((n) => n.access === 'pass')).toBe(true);
   });
@@ -72,7 +72,7 @@ const mockBlobUrls = () => {
 };
 const readBlob = (b: Blob) => new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsText(b); });
 
-describe('buyer demo flow (BombaNotes Pass)', () => {
+describe('buyer demo flow (Student Pass)', () => {
   it('Home → search → open note → preview → pay for Pass → unlocked → read, download, library', async () => {
     const user = userEvent.setup();
     const blobs = mockBlobUrls();
@@ -94,13 +94,13 @@ describe('buyer demo flow (BombaNotes Pass)', () => {
     expect(screen.queryByRole('button', { name: /download pdf/i })).not.toBeInTheDocument();
 
     await user.click(screen.getAllByRole('link', { name: /unlock with pass/i })[0]);
-    expect(await screen.findByRole('heading', { name: /get bombanotes pass/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /get student pass/i })).toBeInTheDocument();
     expect(screen.getByText(/demo transaction/i)).toBeInTheDocument();
-    expect(screen.getByText('Total today').nextSibling).toHaveTextContent('Rp15,000');
+    expect(screen.getByText('Total today').nextSibling).toHaveTextContent('Rp25,000');
     expect(screen.getAllByText(TITLE).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: /pay rp15,000/i }));
-    expect(await screen.findByRole('heading', { name: /bombanotes pass is active/i }, { timeout: 4000 })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /pay rp25,000/i }));
+    expect(await screen.findByRole('heading', { name: /student pass is active/i }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText(/no real money was transferred/i)).toBeInTheDocument();
     expect(hasPass()).toBe(true);
     expect(getState().orders[0]).toMatchObject({ plan: 'pass', total: PASS_PRICE, noteId: 'db-sql-normalization' });
@@ -139,8 +139,8 @@ describe('buyer demo flow (BombaNotes Pass)', () => {
     const user = userEvent.setup();
     go('/subscribe');
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: /pay rp15,000/i }));
-    await screen.findByRole('heading', { name: /bombanotes pass is active/i }, { timeout: 4000 });
+    await user.click(await screen.findByRole('button', { name: /pay rp25,000/i }));
+    await screen.findByRole('heading', { name: /student pass is active/i }, { timeout: 4000 });
     expect(getState().library.some((e) => e.kind === 'pass')).toBe(false); // no note chosen, none added
 
     go('/subscribe');
@@ -159,12 +159,12 @@ describe('buyer demo flow (BombaNotes Pass)', () => {
     go('/note/db-sql-normalization');
     render(<App />);
     await user.click((await screen.findAllByRole('link', { name: /unlock with pass/i }))[0]);
-    await user.click(await screen.findByRole('button', { name: /pay rp15,000/i }));
-    await screen.findByRole('heading', { name: /bombanotes pass is active/i }, { timeout: 4000 });
+    await user.click(await screen.findByRole('button', { name: /pay rp25,000/i }));
+    await screen.findByRole('heading', { name: /student pass is active/i }, { timeout: 4000 });
     reloadFromStorage();
     expect(hasPass()).toBe(true);
     expect(getState().library.find((e) => e.noteId === 'db-sql-normalization')?.kind).toBe('pass');
-    expect(JSON.parse(localStorage.getItem('bombanotes:v2')!).subscription.orderId).toBe('DEMO-0001');
+    expect(JSON.parse(localStorage.getItem('bombanotes:v3')!).subscription.orderId).toBe('DEMO-0001');
   });
 
   it('locks Pass notes again when the Pass has expired', async () => {
@@ -172,12 +172,12 @@ describe('buyer demo flow (BombaNotes Pass)', () => {
     go('/note/db-sql-normalization');
     render(<App />);
     await user.click((await screen.findAllByRole('link', { name: /unlock with pass/i }))[0]);
-    await user.click(await screen.findByRole('button', { name: /pay rp15,000/i }));
-    await screen.findByRole('heading', { name: /bombanotes pass is active/i }, { timeout: 4000 });
+    await user.click(await screen.findByRole('button', { name: /pay rp25,000/i }));
+    await screen.findByRole('heading', { name: /student pass is active/i }, { timeout: 4000 });
 
-    const raw = JSON.parse(localStorage.getItem('bombanotes:v2')!);
+    const raw = JSON.parse(localStorage.getItem('bombanotes:v3')!);
     raw.subscription.expiresAt = new Date(Date.now() - 1000).toISOString();
-    localStorage.setItem('bombanotes:v2', JSON.stringify(raw));
+    localStorage.setItem('bombanotes:v3', JSON.stringify(raw));
     reloadFromStorage();
     expect(hasPass()).toBe(false);
 
@@ -198,7 +198,7 @@ describe('buyer demo flow (BombaNotes Pass)', () => {
     const text = await readBlob(buildNotePdf(note));
     expect(text.startsWith('%PDF-1.4')).toBe(true);
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
-    expect(text).toContain('Artificial Intelligence');
+    expect(text).toContain('Machine Learning');
     expect(text).toContain('Revision Notes');
     expect(text).toContain('/Count 4');
   });
@@ -291,11 +291,11 @@ describe('seller demo flow', () => {
     // step 3: price + commission shown separately + rights required
     expect(await screen.findByRole('heading', { name: /access and rights/i })).toBeInTheDocument();
     const est = screen.getByLabelText(/estimated earnings per download/i);
-    expect(est).toHaveTextContent('Rp15,000/month');
+    expect(est).toHaveTextContent('Rp25,000/month');
     expect(est).toHaveTextContent('15%');
-    expect(est).toHaveTextContent('−Rp2,250');
-    expect(est).toHaveTextContent('Rp12,750');
-    expect(est).toHaveTextContent('Rp2,550');
+    expect(est).toHaveTextContent('−Rp3,750');
+    expect(est).toHaveTextContent('Rp21,250');
+    expect(est).toHaveTextContent('Rp4,250');
     await user.click(screen.getByRole('button', { name: /continue/i }));
     expect(await screen.findByText(/confirm you have the right/i)).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox'));
@@ -329,28 +329,26 @@ describe('seller demo flow', () => {
 });
 
 describe('dashboard, profile and revenue model', () => {
-  it('labels stats as sample data and computes earnings from the commission config', async () => {
+  it('shows the pilot has no downloads or earnings yet', async () => {
     go('/dashboard');
     render(<App />);
-    expect(await screen.findByText(/sample data/i)).toBeInTheDocument();
-    // (186 + 242) Pass downloads × Rp2,550 = Rp1,091,400
-    const expected = (186 + 242) * passSplit().perDownload;
-    expect(expected).toBe(1091400);
-    expect(screen.getByText('Rp1,091,400')).toBeInTheDocument();
+    expect(await screen.findByText(/pilot not launched yet/i)).toBeInTheDocument();
+    expect(CATALOG.every((n) => n.downloads === 0 && n.rating === 0)).toBe(true);
+    expect(screen.getAllByText('Rp0').length).toBeGreaterThan(0);
   });
 
   it('derives the Pass revenue split from one config', () => {
     expect(COMMISSION_RATE).toBe(0.15);
-    expect(PASS_PRICE).toBe(15000);
-    expect(passSplit()).toEqual({ price: 15000, commission: 2250, creatorPool: 12750, perDownload: 2550 });
+    expect(PASS_PRICE).toBe(25000);
+    expect(passSplit()).toEqual({ price: 25000, commission: 3750, creatorPool: 21250, perDownload: 4250 });
   });
 
   it('cancels the Pass but keeps access until the period ends', async () => {
     const user = userEvent.setup();
     go('/subscribe');
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: /pay rp15,000/i }));
-    await screen.findByRole('heading', { name: /bombanotes pass is active/i }, { timeout: 4000 });
+    await user.click(await screen.findByRole('button', { name: /pay rp25,000/i }));
+    await screen.findByRole('heading', { name: /student pass is active/i }, { timeout: 4000 });
     go('/profile');
     await user.click(await screen.findByRole('button', { name: /cancel pass/i }));
     await user.click(screen.getByRole('button', { name: /yes, cancel pass/i }));

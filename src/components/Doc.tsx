@@ -188,7 +188,7 @@ export function LockedSheet({ index, note, action }: { index: number; note: Pick
           <Icon name="lock" size={22} />
         </span>
         <p className="font-display text-lg font-bold">Pages {index + 1}–{note.pages} are in the full note</p>
-        <p className="mt-1 max-w-xs text-[13px] text-ink-70">{note.access === 'pass' ? 'Unlock it with BombaNotes Pass to read and download the full note.' : 'Get this free note to read the rest.'}</p>
+        <p className="mt-1 max-w-xs text-[13px] text-ink-70">{note.access === 'pass' ? 'Unlock it with Student Pass to read and download the full note.' : 'Get this free note to read the rest.'}</p>
         {action && <div className="mt-4">{action}</div>}
       </div>
     </article>

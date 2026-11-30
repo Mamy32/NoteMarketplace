@@ -2,7 +2,7 @@ import type { Block, Category, Creator, DocPage } from '../types';
 
 export const CATEGORIES: Category[] = [
   { id: 'programming', name: 'Programming', blurb: 'Python, Java, web and data structures' },
-  { id: 'database', name: 'Database Systems', blurb: 'SQL, normalization, transactions' },
+  { id: 'database', name: 'Database Technology', blurb: 'SQL, normalization, transactions' },
   { id: 'networking', name: 'Networking', blurb: 'TCP/IP, routing, subnetting' },
   { id: 'math', name: 'Mathematics', blurb: 'Discrete math, linear algebra, statistics' },
   { id: 'ai', name: 'Artificial Intelligence', blurb: 'Machine learning and search' },
@@ -26,14 +26,9 @@ export const ME_ID = 'me';
 export const CREATORS: Creator[] = [
   { id: ME_ID, name: 'Nadia Pramesti', university: 'BINUS University', program: 'Computer Science', semester: 5 },
   { id: 'c-alya', name: 'Alya Pratiwi', university: 'BINUS University', program: 'Computer Science', semester: 5 },
-  { id: 'c-rizky', name: 'Rizky Maulana', university: 'Universitas Indonesia', program: 'Computer Science', semester: 6 },
   { id: 'c-dewi', name: 'Dewi Kartika', university: 'BINUS University', program: 'Information Systems', semester: 5 },
-  { id: 'c-bagas', name: 'Bagas Santoso', university: 'Institut Teknologi Bandung', program: 'Informatics', semester: 7 },
-  { id: 'c-farhan', name: 'Farhan Alfarizi', university: 'Universitas Gadjah Mada', program: 'Computer Science', semester: 5 },
   { id: 'c-kevin', name: 'Kevin Tanuwijaya', university: 'BINUS University', program: 'Computer Science (AI)', semester: 7 },
-  { id: 'c-sinta', name: 'Sinta Maharani', university: 'Universitas Multimedia Nusantara', program: 'Informatics', semester: 6 },
-  { id: 'c-yoga', name: 'Yoga Pradipta', university: 'Universitas Brawijaya', program: 'Computer Science', semester: 6 },
-  { id: 'c-michael', name: 'Michael Hartono', university: 'BINUS University', program: 'Computer Science', semester: 4 },
+  { id: 'c-michael', name: 'Michael Hartono', university: 'BINUS University', program: 'Computer Science', semester: 6 },
 ];
 
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];

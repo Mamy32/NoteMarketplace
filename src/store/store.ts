@@ -3,8 +3,8 @@ import { BUYER_SERVICE_FEE, PASS_DAYS, PASS_PRICE } from '../config';
 import { CATALOG, SEED_LIBRARY, SEED_RECENT, ME_ID, catalogNote } from '../data';
 import type { AppState, Note, Order, SellDraft, UserListing } from '../types';
 
-const KEY = 'bombanotes:v2';
-const VERSION = 2;
+const KEY = 'bombanotes:v3';
+const VERSION = 3;
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
@@ -22,8 +22,8 @@ export function seedState(): AppState {
         status: 'Draft',
         title: 'Operating Systems — Process Scheduling Cheatsheet',
         university: 'BINUS University',
-        courseName: 'Operating Systems',
-        courseCode: 'COMP6153',
+        courseName: 'Operating System',
+        courseCode: 'COMP6697',
         semester: 4,
         category: 'programming',
         description: 'FCFS, SJF, Round Robin and priority scheduling with Gantt charts and waiting-time formulas. Still adding practice questions.',

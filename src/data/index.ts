@@ -4,7 +4,7 @@ import { NOTES_B } from './notes2';
 
 export * from './base';
 
-/** Centralised, fictional catalog. */
+/** Centralised catalog: real BINUS courses, sample note pages. */
 export const CATALOG: Note[] = [...NOTES_A, ...NOTES_B];
 
 export function catalogNote(id: string): Note | undefined {

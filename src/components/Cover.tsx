@@ -22,6 +22,14 @@ const ABBR: Record<string, string> = {
   'Web Programming': 'WEB',
   'Object Oriented Programming': 'OOP',
   'Database Systems': 'DB',
+  'Database Technology': 'DB',
+  Calculus: 'CALC',
+  'Basic Statistics': 'STAT',
+  'Machine Learning': 'ML',
+  'Entrepreneurship Hatchery': 'ENT',
+  'Enterprise Resource Planning Systems': 'ERP',
+  'Human and Computer Interaction': 'HCI',
+  'User Experience': 'UX',
   'Computer Networks': 'NET',
   'Discrete Mathematics': 'DM',
   'Linear Algebra': 'LA',
@@ -33,6 +41,7 @@ const ABBR: Record<string, string> = {
   'Human-Computer Interaction': 'HCI',
   'UI/UX Design': 'UX',
   'Operating Systems': 'OS',
+  'Operating System': 'OS',
 };
 
 export function courseAbbr(courseName: string): string {
