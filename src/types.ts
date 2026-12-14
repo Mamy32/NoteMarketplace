@@ -1,163 +1,149 @@
-export type CategoryId =
-  | 'programming'
-  | 'database'
-  | 'networking'
-  | 'math'
-  | 'ai'
-  | 'se'
-  | 'business'
-  | 'design';
+/** Shapes returned by the BombaNotes API. */
+export type Role = 'STUDENT' | 'CONTRIBUTOR' | 'ADMIN';
+export type NoteStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ARCHIVED';
+export type AccessType = 'FREE' | 'PREMIUM';
+export type AccessBasis = 'FREE' | 'OWNER' | 'PURCHASE' | 'SUBSCRIPTION' | 'ADMIN';
+
+export interface Ref {
+  id: string;
+  name: string;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  role: Role;
+  emailVerified: boolean;
+  createdAt: string;
+  profile: { fullName: string; university: Ref | null; faculty: Ref | null; major: string | null; studentId: string | null; bio: string | null } | null;
+  subscription: { active: boolean; currentPeriodEnd: string | null };
+  unreadNotifications: number;
+}
+
+export interface NoteCardData {
+  id: string;
+  title: string;
+  description: string;
+  status: NoteStatus;
+  accessType: AccessType;
+  price: number;
+  coverPalette: number;
+  pageCount: number | null;
+  fileType: 'PDF' | 'DOCX' | 'PPTX' | null;
+  downloadCount: number;
+  ratingAvg: number;
+  ratingCount: number;
+  semester: number;
+  academicYear: string;
+  language: string;
+  publishedAt: string | null;
+  updatedAt: string;
+  course: { id: string; code: string; name: string };
+  university: { id: string; name: string; shortName: string | null };
+  subject: { id: string; name: string; slug: string };
+  category: { id: string; name: string; slug: string };
+  author: { id: string; fullName: string };
+  tags: string[];
+  isFavorite?: boolean;
+  purchased?: boolean;
+  isMine?: boolean;
+  rejectionReason?: string | null;
+  submittedAt?: string | null;
+}
+
+export interface NoteDetailData extends NoteCardData {
+  faculty: Ref | null;
+  author: { id: string; fullName: string; major: string | null; university: string | null };
+  deleted: boolean;
+  file: { fileType: string | null; sizeBytes: number | null; pageCount: number | null; originalName: string | null } | null;
+  preview: { available: boolean; pages: number };
+  viewer: {
+    access: AccessBasis | null;
+    isAuthor: boolean;
+    isAdmin: boolean;
+    isFavorite: boolean;
+    purchased: boolean;
+    subscriptionActive: boolean;
+    canReview: boolean;
+    myReview: { rating: number; comment: string | null } | null;
+  };
+}
+
+export interface Review {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  author: string;
+  verified: boolean;
+}
+
+export interface ResourceData {
+  id: string;
+  title: string;
+  description: string;
+  authors: string;
+  url: string;
+  resourceType: string;
+  licenseName: string;
+  licenseUrl: string | null;
+  attribution: string;
+  redistributionAllowed: boolean;
+  linkOnly: boolean;
+  verifiedAt: string | null;
+  source: { id: string; name: string; institution: string; homepageUrl: string };
+  subject: { id: string; name: string; slug: string };
+  category: { id: string; name: string; slug: string };
+  course: { id: string; code: string; name: string } | null;
+}
+
+export interface University {
+  id: string;
+  name: string;
+  slug: string;
+  shortName: string | null;
+  faculties: { id: string; name: string; slug: string }[];
+}
 
 export interface Category {
-  id: CategoryId;
-  name: string;
-  blurb: string;
-}
-
-export interface Creator {
   id: string;
   name: string;
-  university: string;
-  program: string;
-  semester: number;
+  slug: string;
+  description: string | null;
+  subjects: { id: string; name: string; slug: string; noteCount: number; resourceCount: number }[];
 }
 
-export type Block =
-  | { t: 'h'; text: string }
-  | { t: 'p'; text: string }
-  | { t: 'ul'; items: string[] }
-  | { t: 'code'; lang: string; code: string }
-  | { t: 'math'; lines: string[] }
-  | { t: 'table'; head: string[]; rows: string[][] }
-  | { t: 'flow'; steps: string[]; vertical?: boolean; caption?: string }
-  | { t: 'tree'; levels: string[][]; caption?: string }
-  | { t: 'callout'; title: string; text: string; tone: 'coral' | 'mint' | 'sun' };
-
-export interface DocPage {
-  title: string;
-  blocks: Block[];
-}
-
-export type Access = 'free' | 'pass';
-
-export type ListingStatus = 'Active' | 'Pending review' | 'Draft';
-
-export interface Note {
+export interface Course {
   id: string;
-  title: string;
-  courseCode: string;
-  courseName: string;
-  category: CategoryId;
-  university: string;
-  semester: number;
-  term: string;
-  creatorId: string;
-  pages: number;
-  format: 'PDF';
-  access: Access;
-  rating: number; // 0 = no reviews yet
-  reviewCount: number;
-  downloads: number;
-  weeklyDownloads: number;
-  publishedAt: string; // ISO date
-  palette: number;
-  description: string;
-  topics: string[];
-  keywords: string[];
-  preview: DocPage[];
-  /** How many preview pages anyone can read before owning the note. */
-  openPages: number;
-  /** Set for notes created by the current user in this browser. */
-  listingStatus?: ListingStatus;
+  code: string;
+  name: string;
+  suggestedSemester: number | null;
+  university: { id: string; name: string; shortName: string | null };
+  subjects: { id: string; name: string; slug: string }[];
+  noteCount: number;
+  resourceCount: number;
 }
 
-export type LibraryKind = 'seeded' | 'free' | 'pass';
-
-export interface LibraryEntry {
-  noteId: string;
-  kind: LibraryKind;
-  acquiredAt: string;
-  orderId?: string;
-}
-
-export interface RecentEntry {
-  noteId: string;
-  openedAt: string;
-  lastPage: number; // 0-based
-}
-
-export interface Order {
+export interface Payment {
   id: string;
-  plan: 'pass';
-  /** The note the subscriber was unlocking when they paid, if any. */
-  noteId?: string;
-  price: number;
-  serviceFee: number;
-  total: number;
-  method: string;
+  merchantOrderId: string;
+  purpose: 'NOTE_PURCHASE' | 'SUBSCRIPTION';
+  amount: number;
+  status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELED';
+  paymentMethod: string | null;
+  paymentUrl: string | null;
+  expiresAt: string | null;
+  paidAt: string | null;
   createdAt: string;
+  note: { id: string; title: string } | null;
 }
 
-export interface Subscription {
-  startedAt: string;
-  expiresAt: string;
-  autoRenew: boolean;
-  orderId: string;
-}
-
-export interface UserListing {
+export interface Notification {
   id: string;
-  status: Exclude<ListingStatus, 'Active'>;
+  type: string;
   title: string;
-  university: string;
-  courseName: string;
-  courseCode: string;
-  semester: number;
-  category: CategoryId;
-  description: string;
-  topics: string[];
-  pages: number;
-  fileName: string;
-  fileSize: number;
-  palette: number;
-  access: Access;
+  body: string;
+  link: string | null;
+  readAt: string | null;
   createdAt: string;
-  updatedAt: string;
-}
-
-export interface SellDraft {
-  editingId?: string;
-  step: number; // 0..3
-  title: string;
-  university: string;
-  courseName: string;
-  courseCode: string;
-  semester: string;
-  category: string;
-  description: string;
-  topics: string[];
-  pages: string;
-  file: { name: string; size: number } | null;
-  palette: number;
-  access: Access;
-  rights: boolean;
-}
-
-export interface Profile {
-  name: string;
-  university: string;
-  program: string;
-  semester: number;
-}
-
-export interface AppState {
-  v: number;
-  library: LibraryEntry[];
-  bookmarks: string[];
-  recent: RecentEntry[];
-  orders: Order[];
-  subscription: Subscription | null;
-  listings: UserListing[];
-  draft: SellDraft | null;
-  profile: Profile;
 }

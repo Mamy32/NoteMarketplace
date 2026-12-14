@@ -1,165 +1,179 @@
-import { useState } from 'react';
-import { CATALOG, categoryById } from '../data';
-import { Cover } from '../components/Cover';
+import { Cover, coverOf } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { SellNav } from '../components/SellNav';
-import { EmptyState, StatusBadge } from '../components/ui';
-import { CREATOR_PERCENT, EST_PASS_DOWNLOADS_PER_SUBSCRIBER, PER_DOWNLOAD_PAYOUT } from '../config';
-import { formatCount, formatRp } from '../lib/format';
+import { NoteGrid } from '../components/NoteCard';
+import { ResourceGrid } from '../components/ResourceCard';
+import { EmptyState, ErrorState, LoadingBlock } from '../components/ui';
+import { PASS_NAME } from '../config';
+import { api } from '../lib/api';
+import { isContributor, useAuth } from '../lib/auth';
+import { formatDate, formatRp, timeAgo } from '../lib/format';
 import { Link } from '../lib/router';
-import { listingToNote, useAppState } from '../store/store';
-import type { Access, ListingStatus, Note } from '../types';
+import { useQuery } from '../lib/useQuery';
+import type { NoteCardData, Notification, ResourceData } from '../types';
 
-interface Row {
-  id: string;
-  note: Note;
-  status: ListingStatus;
-  access: Access;
-  sales: number;
-  downloads: number;
-  earnings: number;
-  editable: boolean;
+interface StudentDashboard {
+  fullName: string;
+  enrollments: { id: string; code: string; name: string }[];
+  recommendedNotes: NoteCardData[];
+  recommendedResources: ResourceData[];
+  recentlyViewed: { viewedAt: string; note: NoteCardData }[];
+  favorites: { savedAt: string; note: NoteCardData }[];
+  downloads: { downloadedAt: string; basis: string; note: NoteCardData }[];
+  purchases: { purchasedAt: string; amount: number; note: NoteCardData }[];
+  subscription: { active: boolean; currentPeriodEnd: string | null };
+  notifications: Notification[];
+  unreadNotifications: number;
 }
 
-const FILTERS: ('All' | ListingStatus)[] = ['All', 'Active', 'Pending review', 'Draft'];
+function MiniList({ title, items, empty, to }: { title: string; items: { note: NoteCardData; meta: string }[]; empty: string; to: string }) {
+  return (
+    <section className="card p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <Link to={to} className="text-sm font-semibold underline decoration-coral underline-offset-4">
+          See all
+        </Link>
+      </div>
+      {items.length === 0 ? (
+        <p className="text-sm text-ink-70">{empty}</p>
+      ) : (
+        <ul className="space-y-3">
+          {items.map(({ note, meta }) => (
+            <li key={note.id + meta} className="relative flex items-center gap-3">
+              <div className="w-10 shrink-0">
+                <Cover note={coverOf(note)} mini />
+              </div>
+              <div className="min-w-0">
+                <Link to={`/note/${note.id}`} className="clamp-2 text-[14px] font-semibold leading-snug after:absolute after:inset-0">
+                  {note.title}
+                </Link>
+                <p className="text-[12px] text-ink-70">{meta}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export function Dashboard() {
-  const s = useAppState();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
-
-  const mine = CATALOG.filter((n) => n.creatorId === 'me');
-  const rows: Row[] = [
-    ...[...s.listings].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map<Row>((l) => ({
-      id: l.id, note: listingToNote(l), status: l.status, access: l.access, sales: 0, downloads: 0, earnings: 0, editable: true,
-    })),
-    ...mine.map<Row>((n) => {
-      const sales = n.access === 'pass' ? n.downloads : 0;
-      return { id: n.id, note: n, status: 'Active', access: n.access, sales, downloads: n.downloads, earnings: sales * PER_DOWNLOAD_PAYOUT, editable: false };
-    }),
-  ];
-
-  const totals = {
-    earnings: rows.reduce((a, r) => a + r.earnings, 0),
-    sales: rows.reduce((a, r) => a + r.sales, 0),
-    downloads: rows.reduce((a, r) => a + r.downloads, 0),
-    active: rows.filter((r) => r.status === 'Active').length,
-  };
-  const visible = rows.filter((r) => filter === 'All' || r.status === filter);
-  const count = (f: (typeof FILTERS)[number]) => rows.filter((r) => f === 'All' || r.status === f).length;
-
-  const stats = [
-    { label: 'Demo earnings', value: formatRp(totals.earnings), icon: 'wallet' },
-    { label: 'Pass downloads', value: totals.sales.toLocaleString('en-US'), icon: 'sell' },
-    { label: 'Total downloads', value: formatCount(totals.downloads), icon: 'download' },
-    { label: 'Active listings', value: String(totals.active), icon: 'file' },
-  ];
-
-  const actions = (r: Row) => (
-    <div className="flex flex-wrap gap-2">
-      <Link to={`/note/${r.id}`} className="btn btn-outline btn-sm">View listing</Link>
-      {r.editable && <Link to={`/sell/edit/${r.id}`} className="btn btn-dark btn-sm"><Icon name="edit" size={14} /> Edit</Link>}
-    </div>
-  );
+  const { me } = useAuth();
+  const q = useQuery('dash-student', () => api.get<StudentDashboard>('/dashboard/student'));
+  if (q.loading) return <main id="main" tabIndex={-1} className="container-page py-10"><LoadingBlock /></main>;
+  if (q.error || !q.data) return <main id="main" tabIndex={-1} className="container-page py-10"><ErrorState error={q.error} onRetry={q.reload} /></main>;
+  const d = q.data;
+  const first = d.fullName.split(' ')[0] || 'there';
 
   return (
     <main id="main" tabIndex={-1} className="container-page py-8 sm:py-10">
-      <SellNav active="dashboard" />
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow mb-2">Seller dashboard</p>
-          <h1 className="text-3xl font-extrabold sm:text-4xl">Your listings</h1>
+          <p className="eyebrow mb-2">Student dashboard</p>
+          <h1 className="text-3xl font-extrabold sm:text-4xl">Hi {first}</h1>
+          <p className="mt-1 text-[15px] text-ink-70">{d.enrollments.length ? `Following ${d.enrollments.length} course${d.enrollments.length === 1 ? '' : 's'}.` : 'Add your courses to get recommendations.'}</p>
         </div>
-        <Link to="/sell" className="btn btn-primary"><Icon name="plus" size={18} /> Add new note</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/explore" className="btn btn-primary">
+            <Icon name="search" size={18} /> Explore notes
+          </Link>
+          {isContributor(me) ? (
+            <Link to="/contributor" className="btn btn-outline">
+              Contributor dashboard
+            </Link>
+          ) : (
+            <Link to="/upload" className="btn btn-outline">
+              Share your notes
+            </Link>
+          )}
+        </div>
       </div>
 
-      <p role="note" className="mb-5 flex items-start gap-2 rounded-lg bg-sun-soft p-3 text-[13px] leading-relaxed">
-        <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-        <span><strong>Pilot not launched yet.</strong> Live listings have no downloads or earnings so far. Earnings = Pass downloads × ≈{formatRp(PER_DOWNLOAD_PAYOUT)}, your share of the {CREATOR_PERCENT}% creator pool (assumes {EST_PASS_DOWNLOADS_PER_SUBSCRIBER} downloads per subscriber per month). Nothing is paid out.</span>
-      </p>
-
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((st) => (
-          <div key={st.label} className="card p-4">
-            <dt className="flex items-center gap-1.5 text-[13px] font-medium text-ink-70"><Icon name={st.icon} size={15} /> {st.label}</dt>
-            <dd className="mt-1 font-display text-2xl font-extrabold sm:text-[28px]">{st.value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="mb-4 mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter listings by status">
-        {FILTERS.map((f) => (
-          <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg border-2 px-3.5 text-sm font-semibold transition ${filter === f ? 'border-ink bg-ink text-paper' : 'border-ink/25 bg-white hover:border-ink'}`}>
-            {f} <span className={`rounded px-1.5 text-xs ${filter === f ? 'bg-paper/20' : 'bg-ink-10'}`}>{count(f)}</span>
-          </button>
-        ))}
+      <div className="grid gap-4 md:grid-cols-3">
+        <section className="card p-4">
+          <p className="eyebrow">{PASS_NAME}</p>
+          {d.subscription.active ? (
+            <>
+              <p className="mt-2 font-display text-xl font-extrabold text-mint-dark">Active</p>
+              <p className="text-sm text-ink-70">Paid through {formatDate(d.subscription.currentPeriodEnd!)}</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 font-display text-xl font-extrabold">Not active</p>
+              <p className="text-sm text-ink-70">Free notes and open resources are always available.</p>
+            </>
+          )}
+          <Link to="/subscribe" className="btn btn-outline btn-sm mt-3">
+            {d.subscription.active ? 'Manage' : 'Get the Pass'}
+          </Link>
+        </section>
+        <section className="card p-4">
+          <p className="eyebrow">My courses</p>
+          {d.enrollments.length ? (
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {d.enrollments.map((c) => (
+                <li key={c.id}>
+                  <Link to={`/courses/${c.id}`} className="chip chip-plain hover:bg-ink-20">
+                    {c.code} {c.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-ink-70">You have not added any courses yet.</p>
+          )}
+          <Link to="/profile#courses" className="btn btn-outline btn-sm mt-3">
+            Edit courses
+          </Link>
+        </section>
+        <section className="card p-4">
+          <p className="eyebrow">Notifications</p>
+          {d.notifications.length ? (
+            <ul className="mt-2 space-y-1.5">
+              {d.notifications.slice(0, 3).map((n) => (
+                <li key={n.id} className="text-sm">
+                  <span className={n.readAt ? '' : 'font-semibold'}>{n.title}</span> <span className="text-xs text-ink-70">· {timeAgo(n.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-ink-70">Nothing new.</p>
+          )}
+          <Link to="/notifications" className="btn btn-outline btn-sm mt-3">
+            {d.unreadNotifications ? `${d.unreadNotifications} unread` : 'Open'}
+          </Link>
+        </section>
       </div>
 
-      {visible.length === 0 ? (
-        <EmptyState title={filter === 'All' ? 'No listings yet' : `No ${filter.toLowerCase()} listings`} icon="file" action={<Link to="/sell" className="btn btn-primary">Add new note</Link>}>
-          Listings you create will show up here with their status.
-        </EmptyState>
-      ) : (
-        <>
-          {/* Table (md and up) */}
-          <div className="card hidden overflow-hidden lg:block">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Your listings</caption>
-              <thead className="bg-paper-2 text-[12px] uppercase tracking-wider text-ink-70">
-                <tr>
-                  {['Note', 'Access', 'Pass downloads', 'Downloads', 'Earnings', 'Status', ''].map((h, i) => (
-                    <th key={i} scope="col" className="px-4 py-3 font-semibold">{h || <span className="sr-only">Actions</span>}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink/10">
-                {visible.map((r) => (
-                  <tr key={r.id}>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 shrink-0"><Cover note={r.note} mini /></div>
-                        <div className="min-w-0">
-                          <p className="font-semibold leading-snug">{r.note.title}</p>
-                          <p className="font-mono text-[11px] text-ink-70">{r.note.courseCode} · {categoryById(r.note.category)?.name}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-medium">{r.access === 'free' ? 'Free' : 'Pass'}</td>
-                    <td className="px-4 py-3">{r.status === 'Active' ? r.sales : '–'}</td>
-                    <td className="px-4 py-3">{r.status === 'Active' ? r.downloads.toLocaleString('en-US') : '–'}</td>
-                    <td className="px-4 py-3 font-medium">{r.status === 'Active' ? formatRp(r.earnings) : '–'}</td>
-                    <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-                    <td className="px-4 py-3">{actions(r)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="mt-10" aria-labelledby="rec">
+        <h2 id="rec" className="mb-4 text-2xl font-extrabold">Recommended for your courses</h2>
+        {d.enrollments.length === 0 ? (
+          <EmptyState title="Tell us what you study" icon="book" action={<Link to="/profile#courses" className="btn btn-primary">Add my courses</Link>}>
+            Recommendations come from the courses you follow. Nothing is suggested until you add them.
+          </EmptyState>
+        ) : d.recommendedNotes.length === 0 && d.recommendedResources.length === 0 ? (
+          <EmptyState title="No material for your courses yet" icon="search" action={<Link to="/upload" className="btn btn-primary">Be the first to share notes</Link>}>
+            No approved notes or open resources match your courses yet.
+          </EmptyState>
+        ) : (
+          <div className="space-y-8">
+            {d.recommendedNotes.length > 0 && <NoteGrid notes={d.recommendedNotes} />}
+            {d.recommendedResources.length > 0 && (
+              <div>
+                <h3 className="mb-3 text-lg font-bold">Open resources</h3>
+                <ResourceGrid items={d.recommendedResources} />
+              </div>
+            )}
           </div>
+        )}
+      </section>
 
-          {/* Cards (mobile) */}
-          <ul className="space-y-3 lg:hidden">
-            {visible.map((r) => (
-              <li key={r.id} className="card p-4">
-                <div className="flex gap-3">
-                  <div className="w-12 shrink-0"><Cover note={r.note} mini /></div>
-                  <div className="min-w-0 flex-1">
-                    <StatusBadge status={r.status} />
-                    <p className="mt-1 font-semibold leading-snug">{r.note.title}</p>
-                    <p className="font-mono text-[11px] text-ink-70">{r.note.courseCode}</p>
-                  </div>
-                </div>
-                <dl className="mt-3 grid grid-cols-4 gap-2 border-t border-ink/10 pt-3 text-center text-xs">
-                  <div><dt className="text-ink-70">Access</dt><dd className="mt-0.5 font-semibold">{r.access === 'free' ? 'Free' : 'Pass'}</dd></div>
-                  <div><dt className="text-ink-70">Pass dl.</dt><dd className="mt-0.5 font-semibold">{r.status === 'Active' ? r.sales : '–'}</dd></div>
-                  <div><dt className="text-ink-70">Downloads</dt><dd className="mt-0.5 font-semibold">{r.status === 'Active' ? formatCount(r.downloads) : '–'}</dd></div>
-                  <div><dt className="text-ink-70">Earnings</dt><dd className="mt-0.5 font-semibold">{r.status === 'Active' ? formatRp(r.earnings) : '–'}</dd></div>
-                </dl>
-                <div className="mt-3">{actions(r)}</div>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-ink-70">Edit is available for Draft and Pending review listings. Live listings are locked in this demo.</p>
-        </>
-      )}
+      <div className="mt-10 grid gap-4 lg:grid-cols-2">
+        <MiniList title="Recently viewed" to="/library?tab=history" empty="Notes you open appear here." items={d.recentlyViewed.map((v) => ({ note: v.note, meta: `Viewed ${timeAgo(v.viewedAt)}` }))} />
+        <MiniList title="Favorites" to="/library?tab=favorites" empty="Save notes to find them quickly." items={d.favorites.map((f) => ({ note: f.note, meta: `Saved ${timeAgo(f.savedAt)}` }))} />
+        <MiniList title="Downloads" to="/library?tab=downloads" empty="Your downloads appear here." items={d.downloads.map((x) => ({ note: x.note, meta: `Downloaded ${timeAgo(x.downloadedAt)}` }))} />
+        <MiniList title="Purchases" to="/purchases" empty="Notes you buy appear here." items={d.purchases.map((p) => ({ note: p.note, meta: `${formatRp(p.amount)} · ${formatDate(p.purchasedAt)}` }))} />
+      </div>
     </main>
   );
 }

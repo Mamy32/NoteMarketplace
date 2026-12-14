@@ -1,0 +1,15 @@
+# Files gcloud must NOT upload with `gcloud run deploy --source server`.
+# (Without this file gcloud falls back to .gitignore; this makes it explicit.)
+.gcloudignore
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+src/generated/
+.storage/
+coverage/
+tests/
+*.log

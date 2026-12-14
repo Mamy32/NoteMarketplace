@@ -1,5 +1,5 @@
 export function formatRp(n: number): string {
-  return 'Rp' + Math.round(n).toLocaleString('en-US');
+  return 'Rp' + Math.round(n).toLocaleString('id-ID');
 }
 
 export function formatCount(n: number): string {

@@ -1,20 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, navigate, useRoute } from '../lib/router';
-import { useAppState } from '../store/store';
+import { isAdmin, isContributor, useAuth } from '../lib/auth';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { Avatar } from './ui';
-import { BRAND, COMMISSION_PERCENT, PASS_NAME, PASS_PRICE } from '../config';
-import { formatRp } from '../lib/format';
+import { BRAND, PASS_NAME } from '../config';
+import { useToast } from './Toast';
 
 const startsWith = (path: string, ...prefixes: string[]) => prefixes.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(p + '/')));
-
-const NAV = [
-  { label: 'Explore', to: '/explore', match: ['/explore', '/note', '/subscribe', '/checkout', '/success'] },
-  { label: 'Categories', to: '/categories', match: ['/categories'] },
-  { label: 'Sell notes', to: '/sell', match: ['/sell', '/dashboard'] },
-  { label: 'My Library', to: '/library', match: ['/library', '/read'] },
-];
 
 function HeaderSearch() {
   const [q, setQ] = useState('');
@@ -24,7 +17,7 @@ function HeaderSearch() {
     setQ('');
   };
   return (
-    <form role="search" onSubmit={submit} className="relative hidden w-56 lg:block xl:w-72">
+    <form role="search" onSubmit={submit} className="relative hidden w-56 lg:block xl:w-64">
       <label htmlFor="header-search" className="sr-only">
         Search notes
       </label>
@@ -34,51 +27,115 @@ function HeaderSearch() {
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search courses, subjects, or topics..."
+        placeholder="Search notes, courses, codes…"
         className="h-10 w-full rounded-lg border-2 border-ink/30 bg-white pl-9 pr-3 text-[13px] placeholder:text-ink-50 hover:border-ink/50 focus:border-ink"
       />
     </form>
   );
 }
 
+function UserMenu() {
+  const { me, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const toast = useToast();
+  useEffect(() => {
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
+  if (!me) return null;
+  const name = me.profile?.fullName ?? me.email;
+  const items: [string, string, string][] = [
+    ['Dashboard', '/dashboard', 'grid'],
+    ['Profile', '/profile', 'user'],
+    ['Settings', '/settings', 'settings'],
+    ['Purchases', '/purchases', 'wallet'],
+    ...(isContributor(me) ? ([['Contributor dashboard', '/contributor', 'sell']] as [string, string, string][]) : []),
+    ...(isAdmin(me) ? ([['Admin', '/admin', 'shield']] as [string, string, string][]) : []),
+  ];
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${name}`} onClick={() => setOpen((v) => !v)} className="rounded-full ring-2 ring-transparent transition hover:ring-coral">
+        <Avatar name={name} size={38} />
+      </button>
+      {open && (
+        <div role="menu" className="pop-in absolute right-0 top-12 z-50 w-60 rounded-xl border-2 border-ink bg-white p-2 shadow-stamp">
+          <p className="truncate px-3 pb-2 pt-1 text-sm font-bold">{name}</p>
+          <p className="truncate px-3 pb-2 text-xs text-ink-70">{me.email}</p>
+          {items.map(([label, to, icon]) => (
+            <Link key={to} to={to} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-paper-2">
+              <Icon name={icon} size={16} /> {label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            role="menuitem"
+            className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-paper-2"
+            onClick={async () => {
+              setOpen(false);
+              await logout();
+              navigate('/');
+              toast('You are logged out.', 'info');
+            }}
+          >
+            <Icon name="logout" size={16} /> Log out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Header() {
   const { path } = useRoute();
-  const s = useAppState();
-  const showSearch = path !== '/' && path !== '/explore';
+  const { me } = useAuth();
+  const nav = me
+    ? [
+        { label: 'Explore', to: '/explore', match: ['/explore', '/note', '/read'] },
+        { label: 'Resources', to: '/resources', match: ['/resources'] },
+        { label: 'Courses', to: '/courses', match: ['/courses', '/subjects', '/categories'] },
+        { label: 'Library', to: '/library', match: ['/library'] },
+        { label: isContributor(me) ? 'Upload' : 'Share notes', to: '/upload', match: ['/upload', '/contributor'] },
+      ]
+    : [];
   return (
     <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper/95 backdrop-blur-[2px]">
       <div className="container-page flex h-16 items-center gap-4 lg:gap-6">
         <Logo />
         <nav aria-label="Primary" className="ml-2 hidden items-center gap-1 md:flex">
-          {NAV.map((n) => {
+          {nav.map((n) => {
             const active = startsWith(path, ...n.match);
             return (
-              <Link
-                key={n.to}
-                to={n.to}
-                aria-current={active ? 'page' : undefined}
-                className={`relative rounded-md px-3 py-2 text-sm font-semibold transition hover:bg-ink/5 ${active ? 'text-ink' : 'text-ink-70'}`}
-              >
+              <Link key={n.to} to={n.to} aria-current={active ? 'page' : undefined} className={`relative rounded-md px-3 py-2 text-sm font-semibold transition hover:bg-ink/5 ${active ? 'text-ink' : 'text-ink-70'}`}>
                 {n.label}
-                {n.to === '/library' && s.library.length > 0 && (
-                  <span className="ml-1.5 inline-flex min-w-[20px] justify-center rounded bg-ink px-1 text-[11px] font-bold leading-5 text-paper">{s.library.length}</span>
-                )}
                 {active && <span className="absolute inset-x-3 -bottom-[13px] h-[3px] rounded-full bg-coral" />}
               </Link>
             );
           })}
         </nav>
         <div className="ml-auto flex items-center gap-3">
-          {showSearch && <HeaderSearch />}
-          {path !== '/explore' && (
-            <Link to="/explore?focus=1" className="btn btn-outline btn-sm lg:hidden" aria-label="Search notes">
-              <Icon name="search" size={18} />
-              <span className="hidden sm:inline">Search</span>
-            </Link>
+          {me ? (
+            <>
+              {path !== '/explore' && me.emailVerified && <HeaderSearch />}
+              <Link to="/notifications" aria-label={`Notifications${me.unreadNotifications ? `, ${me.unreadNotifications} unread` : ''}`} className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-ink/5">
+                <Icon name="bell" size={20} />
+                {me.unreadNotifications > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-[18px] justify-center rounded-full bg-coral px-1 text-[11px] font-bold leading-[18px] text-ink">{me.unreadNotifications}</span>
+                )}
+              </Link>
+              <UserMenu />
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="btn btn-ghost btn-sm">
+                Log in
+              </Link>
+              <Link to="/register" className="btn btn-primary btn-sm">
+                Create account
+              </Link>
+            </>
           )}
-          <Link to="/profile" aria-label={`Profile: ${s.profile.name}`} aria-current={startsWith(path, '/profile') ? 'page' : undefined} className="hidden rounded-full ring-2 ring-transparent transition hover:ring-coral md:block">
-            <Avatar name={s.profile.name} size={38} />
-          </Link>
         </div>
       </div>
     </header>
@@ -86,33 +143,26 @@ export function Header() {
 }
 
 const TABS = [
-  { label: 'Home', to: '/', icon: 'home', match: ['/'] },
-  { label: 'Explore', to: '/explore', icon: 'compass', match: ['/explore', '/note', '/subscribe', '/checkout', '/success', '/categories'] },
-  { label: 'Sell', to: '/sell', icon: 'sell', match: ['/sell', '/dashboard'] },
+  { label: 'Home', to: '/dashboard', icon: 'home', match: ['/dashboard'] },
+  { label: 'Explore', to: '/explore', icon: 'compass', match: ['/explore', '/note', '/resources', '/courses', '/subjects'] },
+  { label: 'Upload', to: '/upload', icon: 'sell', match: ['/upload', '/contributor'] },
   { label: 'Library', to: '/library', icon: 'library', match: ['/library', '/read'] },
-  { label: 'Profile', to: '/profile', icon: 'user', match: ['/profile'] },
+  { label: 'Profile', to: '/profile', icon: 'user', match: ['/profile', '/settings', '/purchases'] },
 ];
 
 export function BottomNav() {
   const { path } = useRoute();
+  const { me } = useAuth();
+  if (!me) return null;
   return (
     <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-paper pb-[env(safe-area-inset-bottom)] md:hidden">
       <ul className="grid grid-cols-5">
         {TABS.map((t) => {
           const active = startsWith(path, ...t.match);
-          const sell = t.to === '/sell';
           return (
             <li key={t.to}>
-              <Link
-                to={t.to}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? 'text-ink' : 'text-ink-70'}`}
-              >
-                <span
-                  className={`inline-flex h-8 w-11 items-center justify-center rounded-lg transition ${
-                    sell ? 'border-2 border-ink bg-coral text-ink shadow-[2px_2px_0_#211C45]' : active ? 'bg-ink text-paper' : ''
-                  }`}
-                >
+              <Link to={t.to} aria-current={active ? 'page' : undefined} className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? 'text-ink' : 'text-ink-70'}`}>
+                <span className={`inline-flex h-8 w-11 items-center justify-center rounded-lg transition ${active ? 'bg-ink text-paper' : ''}`}>
                   <Icon name={t.icon} size={20} />
                 </span>
                 {t.label}
@@ -125,27 +175,19 @@ export function BottomNav() {
   );
 }
 
-export function DemoStrip() {
-  return (
-    <div className="bg-ink px-4 py-1.5 text-center text-[11.5px] font-medium leading-snug text-paper/90 sm:text-xs">
-      Pilot prototype · Real BINUS courses and Student Pass pricing · Seller names and note pages are samples · Payments are simulated
-    </div>
-  );
-}
-
 export function Footer() {
   return (
-    <footer className="mt-20 border-t-2 border-ink bg-paper-2">
+    <footer className="mt-20 border-t-2 border-ink bg-paper-2 pb-20 md:pb-0">
       <div className="container-page grid gap-8 py-10 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-ink-70">{BRAND.tagline}</p>
           <p className="mt-4 max-w-sm text-xs leading-relaxed text-ink-70">
-            Prototype for demonstration. Free notes for everyone; {PASS_NAME} is {formatRp(PASS_PRICE)}/month for every paid note. {100 - COMMISSION_PERCENT}% of Pass revenue goes to creators; BombaNotes keeps {COMMISSION_PERCENT}%.
+            Student-written notes are reviewed before they go live. Open educational resources link to their original publishers with their license and attribution.
           </p>
         </div>
-        <FooterCol title="Students" links={[['Explore notes', '/explore'], [PASS_NAME, '/subscribe'], ['My Library', '/library']]} />
-        <FooterCol title="Creators" links={[['Sell your notes', '/sell'], ['Seller dashboard', '/dashboard'], ['Demo profile', '/profile']]} />
+        <FooterCol title="Students" links={[['Explore notes', '/explore'], ['Open resources', '/resources'], [PASS_NAME, '/subscribe']]} />
+        <FooterCol title="Contributors" links={[['Upload notes', '/upload'], ['Contributor dashboard', '/contributor'], ['Settings', '/settings']]} />
       </div>
     </footer>
   );
@@ -178,7 +220,6 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </button>
-      <DemoStrip />
       <Header />
       {children}
       <Footer />

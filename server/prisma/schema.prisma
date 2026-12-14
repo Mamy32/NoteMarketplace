@@ -1,0 +1,657 @@
+// BombaNotes database schema (Neon PostgreSQL, Prisma 7).
+// Conventions:
+// - Money is stored as whole Rupiah in INTEGER columns (IDR has no minor unit in practice).
+// - Soft deletion uses a nullable `deletedAt` column where history must survive.
+// - Financial records (Payment, Purchase, Subscription) never cascade-delete from User.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  CONTRIBUTOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum EmailTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum NoteStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum AccessType {
+  FREE
+  PREMIUM
+}
+
+enum NoteFileKind {
+  ORIGINAL
+  PREVIEW
+}
+
+enum FileStatus {
+  AWAITING_UPLOAD
+  VERIFIED
+  REJECTED
+}
+
+enum ResourceType {
+  TEXTBOOK
+  COURSE
+  LECTURE_NOTES
+  VIDEO_LECTURES
+  PROBLEM_SET
+  DOCUMENTATION
+  INTERACTIVE
+}
+
+enum ResourceStatus {
+  VERIFIED
+  UNVERIFIED
+  BROKEN
+}
+
+enum DownloadBasis {
+  FREE
+  OWNER
+  PURCHASE
+  SUBSCRIPTION
+  ADMIN
+}
+
+enum PaymentProvider {
+  DUITKU
+}
+
+enum PaymentPurpose {
+  NOTE_PURCHASE
+  SUBSCRIPTION
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELED
+}
+
+enum PurchaseStatus {
+  COMPLETED
+  REFUNDED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+}
+
+enum ReportReason {
+  COPYRIGHT
+  PLAGIARISM
+  INAPPROPRIATE
+  INACCURATE
+  SPAM
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationType {
+  NOTE_APPROVED
+  NOTE_REJECTED
+  PAYMENT_SUCCEEDED
+  PAYMENT_FAILED
+  SUBSCRIPTION_EXPIRING
+  REPORT_RESOLVED
+  SYSTEM
+}
+
+model User {
+  id              String     @id @default(cuid())
+  email           String     @unique
+  passwordHash    String
+  role            Role       @default(STUDENT)
+  status          UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  profile       Profile?
+  sessions      Session[]
+  emailTokens   EmailToken[]
+  notes         Note[]         @relation("NoteAuthor")
+  reviewedNotes Note[]         @relation("NoteReviewer")
+  enrollments   Enrollment[]
+  favorites     Favorite[]
+  downloads     Download[]
+  noteViews     NoteView[]
+  purchases     Purchase[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  reviews       Review[]
+  notifications Notification[]
+  reports       Report[]       @relation("ReportReporter")
+  resolvedReports Report[]     @relation("ReportResolver")
+  auditLogs     AuditLog[]
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Profile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  fullName     String
+  universityId String?
+  facultyId    String?
+  major        String?
+  studentId    String?
+  bio          String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university University? @relation(fields: [universityId], references: [id])
+  faculty    Faculty?    @relation(fields: [facultyId], references: [id])
+
+  @@index([universityId])
+  @@index([facultyId])
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  userId     String
+  expiresAt  DateTime
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EmailToken {
+  id        String         @id @default(cuid())
+  userId    String
+  type      EmailTokenType
+  tokenHash String         @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}
+
+model University {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  shortName String?
+  website   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  faculties Faculty[]
+  courses   Course[]
+  profiles  Profile[]
+}
+
+model Faculty {
+  id           String   @id @default(cuid())
+  universityId String
+  name         String
+  slug         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  courses    Course[]
+  profiles   Profile[]
+
+  @@unique([universityId, slug])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subjects Subject[]
+}
+
+model Subject {
+  id          String   @id @default(cuid())
+  categoryId  String
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category  Category        @relation(fields: [categoryId], references: [id])
+  courses   CourseSubject[]
+  notes     Note[]
+  resources Resource[]
+
+  @@index([categoryId])
+}
+
+model Course {
+  id                String   @id @default(cuid())
+  universityId      String
+  facultyId         String?
+  code              String
+  name              String
+  description       String?
+  suggestedSemester Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  university  University      @relation(fields: [universityId], references: [id])
+  faculty     Faculty?        @relation(fields: [facultyId], references: [id])
+  subjects    CourseSubject[]
+  notes       Note[]
+  resources   Resource[]
+  enrollments Enrollment[]
+
+  @@unique([universityId, code])
+  @@index([facultyId])
+}
+
+model CourseSubject {
+  courseId  String
+  subjectId String
+
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, subjectId])
+  @@index([subjectId])
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+}
+
+model Tag {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  createdAt DateTime  @default(now())
+  notes     NoteTag[]
+}
+
+model NoteTag {
+  noteId String
+  tagId  String
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+  @@index([tagId])
+}
+
+model Note {
+  id              String     @id @default(cuid())
+  authorId        String
+  courseId        String
+  subjectId       String
+  title           String
+  description     String
+  semester        Int
+  academicYear    String
+  language        String
+  accessType      AccessType @default(FREE)
+  price           Int        @default(0)
+  status          NoteStatus @default(DRAFT)
+  rejectionReason String?
+  coverPalette    Int        @default(0)
+  pageCount       Int?
+  downloadCount   Int        @default(0)
+  ratingAvg       Float      @default(0)
+  ratingCount     Int        @default(0)
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  reviewedById    String?
+  publishedAt     DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  author     User       @relation("NoteAuthor", fields: [authorId], references: [id])
+  reviewedBy User?      @relation("NoteReviewer", fields: [reviewedById], references: [id])
+  course     Course     @relation(fields: [courseId], references: [id])
+  subject    Subject    @relation(fields: [subjectId], references: [id])
+  files      NoteFile[]
+  tags       NoteTag[]
+  favorites  Favorite[]
+  downloads  Download[]
+  views      NoteView[]
+  purchases  Purchase[]
+  payments   Payment[]
+  reviews    Review[]
+  reports    Report[]
+
+  @@index([status, publishedAt])
+  @@index([authorId, status])
+  @@index([courseId])
+  @@index([subjectId])
+  @@index([downloadCount])
+}
+
+model NoteFile {
+  id           String       @id @default(cuid())
+  noteId       String
+  kind         NoteFileKind @default(ORIGINAL)
+  status       FileStatus   @default(AWAITING_UPLOAD)
+  storageKey   String       @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int?
+  sha256       String?
+  pageCount    Int?
+  rejectReason String?
+  createdAt    DateTime     @default(now())
+  verifiedAt   DateTime?
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId, kind])
+}
+
+model ResourceSource {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  institution String
+  homepageUrl String
+  licenseName String
+  licenseUrl  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  resources Resource[]
+}
+
+model Resource {
+  id                    String         @id @default(cuid())
+  sourceId              String
+  subjectId             String
+  courseId              String?
+  title                 String
+  description           String
+  authors               String
+  url                   String         @unique
+  resourceType          ResourceType
+  licenseName           String
+  licenseUrl            String?
+  attribution           String
+  redistributionAllowed Boolean        @default(false)
+  linkOnly              Boolean        @default(true)
+  status                ResourceStatus @default(UNVERIFIED)
+  verifiedAt            DateTime?
+  lastCheckedAt         DateTime?
+  lastHttpStatus        Int?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  source  ResourceSource @relation(fields: [sourceId], references: [id])
+  subject Subject        @relation(fields: [subjectId], references: [id])
+  course  Course?        @relation(fields: [courseId], references: [id])
+  reports Report[]
+
+  @@index([subjectId, status])
+  @@index([courseId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  noteId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+}
+
+model NoteView {
+  id       String   @id @default(cuid())
+  userId   String
+  noteId   String
+  viewedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([userId, viewedAt])
+}
+
+model Download {
+  id        String        @id @default(cuid())
+  userId    String
+  noteId    String
+  basis     DownloadBasis
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  note Note @relation(fields: [noteId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([noteId, createdAt])
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  userId            String
+  provider          PaymentProvider @default(DUITKU)
+  purpose           PaymentPurpose
+  noteId            String?
+  merchantOrderId   String          @unique
+  providerReference String?
+  amount            Int
+  currency          String          @default("IDR")
+  status            PaymentStatus   @default(PENDING)
+  paymentUrl        String?
+  paymentMethod     String?
+  expiresAt         DateTime?
+  paidAt            DateTime?
+  fulfilledAt       DateTime?
+  failureReason     String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  user          User                  @relation(fields: [userId], references: [id])
+  note          Note?                 @relation(fields: [noteId], references: [id])
+  purchase      Purchase?
+  subscriptions Subscription[]
+  events        PaymentWebhookEvent[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model PaymentWebhookEvent {
+  id              String    @id @default(cuid())
+  provider        PaymentProvider
+  paymentId       String?
+  merchantOrderId String
+  eventKey        String    @unique
+  signatureValid  Boolean
+  payload         Json
+  outcome         String?
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id])
+
+  @@index([merchantOrderId])
+}
+
+model Purchase {
+  id             String         @id @default(cuid())
+  userId         String
+  noteId         String
+  paymentId      String         @unique
+  amount         Int
+  platformFee    Int
+  creatorEarning Int
+  status         PurchaseStatus @default(COMPLETED)
+  createdAt      DateTime       @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  note    Note    @relation(fields: [noteId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  paymentId          String
+  plan               String             @default("STUDENT_PASS")
+  status             SubscriptionStatus @default(ACTIVE)
+  amount             Int
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  canceledAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([userId, currentPeriodEnd])
+  @@index([paymentId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  noteId    String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  noteId       String?
+  resourceId   String?
+  reason       ReportReason
+  details      String?
+  status       ReportStatus @default(OPEN)
+  resolution   String?
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  reporter   User      @relation("ReportReporter", fields: [reporterId], references: [id])
+  resolvedBy User?     @relation("ReportResolver", fields: [resolvedById], references: [id])
+  note       Note?     @relation(fields: [noteId], references: [id])
+  resource   Resource? @relation(fields: [resourceId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([noteId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
+
+model PlatformSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}

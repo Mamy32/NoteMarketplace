@@ -1,4 +1,45 @@
-import type { CategoryId, Note } from '../types';
+/** Visual motif drawn on generated covers (no images, no copyrighted artwork). */
+export type CategoryId = 'programming' | 'database' | 'networking' | 'math' | 'ai' | 'se' | 'business' | 'design';
+
+const SUBJECT_MOTIF: Record<string, CategoryId> = {
+  'database-systems': 'database',
+  'computer-networks': 'networking',
+  cybersecurity: 'networking',
+  'operating-systems': 'networking',
+  calculus: 'math',
+  'linear-algebra': 'math',
+  statistics: 'math',
+  probability: 'math',
+  'discrete-mathematics': 'math',
+  'artificial-intelligence': 'ai',
+  'machine-learning': 'ai',
+  'software-engineering': 'se',
+  'human-computer-interaction': 'design',
+  entrepreneurship: 'business',
+  marketing: 'business',
+  accounting: 'business',
+  'business-management': 'business',
+  economics: 'business',
+};
+
+export const motifForSubject = (slug: string): CategoryId => SUBJECT_MOTIF[slug] ?? 'programming';
+
+export interface CoverNote {
+  title: string;
+  courseCode: string;
+  courseName: string;
+  palette: number;
+  motif: CategoryId;
+}
+
+/** Adapts an API note to the cover's inputs. */
+export const coverOf = (n: { title: string; coverPalette: number; course: { code: string; name: string }; subject: { slug: string } }): CoverNote => ({
+  title: n.title,
+  courseCode: n.course.code,
+  courseName: n.course.name,
+  palette: n.coverPalette,
+  motif: motifForSubject(n.subject.slug),
+});
 
 export interface Palette {
   bg: string;
@@ -149,7 +190,7 @@ function Motif({ cat, p }: { cat: CategoryId; p: Palette }) {
 }
 
 interface CoverProps {
-  note: Pick<Note, 'category' | 'palette' | 'courseCode' | 'courseName' | 'title'>;
+  note: CoverNote;
   /** "mini" hides text for tiny thumbnails. */
   mini?: boolean;
   className?: string;
@@ -190,7 +231,7 @@ export function Cover({ note, mini = false, className = '' }: CoverProps) {
       )}
       {/* art */}
       <svg viewBox="0 0 100 60" className="absolute" style={{ left: '15%', right: '8%', top: mini ? '14%' : '16%', width: '77%' }} aria-hidden="true">
-        <Motif cat={note.category} p={p} />
+        <Motif cat={note.motif} p={p} />
       </svg>
       {/* abbreviation + topic */}
       <div className="absolute" style={{ left: '15%', right: '8%', bottom: '7%' }}>
@@ -199,7 +240,7 @@ export function Cover({ note, mini = false, className = '' }: CoverProps) {
         </div>
         {!mini && (
           <div className="clamp-2 mt-[3cqw] font-medium leading-tight" style={{ fontSize: '5.6cqw', color: p.sub }}>
-            {note.title.includes('—') ? note.title.split('—')[1].trim() : note.title}
+            {note.title.includes('—') ? note.title.split('—')[1]!.trim() : note.title}
           </div>
         )}
       </div>

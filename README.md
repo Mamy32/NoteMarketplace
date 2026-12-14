@@ -1,66 +1,85 @@
 # BombaNotes
 
-Your campus knowledge, all in one place. A clickable frontend prototype of a student-notes marketplace for Indonesian CS students.
+Student notes marketplace for Indonesian university students (pilot: BINUS). Students verify their account, find notes and open educational resources for their courses, and buy premium notes or a Student Pass. Contributors upload their own notes, which admins review before they go live.
 
-> Pilot prototype. Courses and course codes are real BINUS University courses (checked against curriculum.binus.ac.id). Pricing and validation numbers come from the Entrepreneurship Hatchery deck. The pilot has not launched, so every note shows no reviews and no downloads. Seller names and note pages are samples. Payments are simulated. There is no backend, login or real file upload.
-
-## Run it
-
-```bash
-npm install
-npm run dev        # http://localhost:5173
+```
+React (Vite) on Vercel ──/api rewrite──▶ Express API on Railway/Render ──▶ Neon PostgreSQL (Prisma)
+        │                                        ├──▶ Supabase Storage (private bucket, signed URLs)
+        └── uploads go straight to Supabase ◀────┤──▶ Resend (verification + reset emails)
+            with a server-issued signed URL      └──▶ Duitku (checkout + signed callbacks)
 ```
 
-Other commands:
-
-```bash
-npm run build      # typecheck + production build into dist/
-npm run preview    # serve the production build
-npm run typecheck  # TypeScript only
-npm test           # 20 end-to-end flow tests (Vitest + Testing Library)
-```
-
-Requires Node 18+. Fonts (Bricolage Grotesque, Inter, JetBrains Mono) load from Google Fonts; the app falls back to system fonts offline.
-
-## Demo flows
-
-**Buyer:** Home → search "Database" → open *Database Technology — SQL & Normalization Guide* → read preview → Unlock with Pass → Pay Rp25,000 and unlock → success → Read note or Download PDF → My Library (shows "Pass").
-
-**Seller:** Sell notes → fill basics → content (topics, PDF, cover) → price + rights checkbox → review → Submit → "Your note has been submitted for review." (Pending review) → Seller dashboard.
-
-Use **Profile → Reset demo data** to return to the starting state.
-
-## Where things live
-
-| Need to change | File |
+| Part | Stack |
 | --- | --- |
-| Pass price (Rp25,000), period, commission %, creator pool maths, validation numbers | `src/config.ts` (one place; subscribe, sell, dashboard and copy all read it) |
-| Notes, creators, categories, universities, preview pages | `src/data/` |
-| Saved state (library, bookmarks, recents, listings, draft, profile) | `src/store/store.ts` → `localStorage` key `bombanotes:v3` |
-| Search, filters, sorting | `src/lib/search.ts` |
-| Demo PDF download | `src/lib/download.ts` |
-| Routes (hash router) | `src/App.tsx`, `src/lib/router.tsx` |
-| Cover art (CSS/SVG, no images) | `src/components/Cover.tsx` |
-| Design tokens | `tailwind.config.js`, `src/index.css` |
+| Frontend (`/`) | React 18, TypeScript, Vite, Tailwind, the existing hash router |
+| API (`/server`) | Node 22, Express 5, TypeScript, Zod, pino |
+| Database | Neon PostgreSQL via Prisma 7 (`@prisma/adapter-pg`), migrations in `server/prisma/migrations` |
+| Auth | Argon2id, DB-backed sessions in HTTP-only cookies, CSRF tokens, rate limits, email verification, password reset |
+| Files | Supabase Storage, private bucket, signed upload/read URLs, server-side content checks |
+| Email | Resend |
+| Payments | Duitku (v2 inquiry + MD5-signed callbacks, confirmed with a status check) |
 
-## Real data in this version
+## Run it locally
 
-- **Courses:** 21 notes across 17 real BINUS courses, e.g. COMP6047 Algorithm and Programming, COMP6048 Data Structures, COMP6799 Database Technology, CPEN6247 Computer Networks, MATH6031 Calculus, COMP6577 Machine Learning, ENTR6486 Entrepreneurship Hatchery.
-- **Validation (deck):** 20 student interviews; 20/20 survey respondents said they would pay Rp25,000/month (stated, not yet paid). Pilot: one BINUS course. Market: 50,000+ BINUS students.
-- **Not real yet:** seller names, note page content and the demo student profile.
+Requirements: Node 20.19+ (22 recommended) and a PostgreSQL database (a free Neon branch or a local Postgres).
 
-## Revenue model shown in the product
+```bash
+# 1. API
+cd server
+cp .env.example .env            # set DATABASE_URL and SESSION_SECRET at minimum
+npm install                     # also runs `prisma generate` (postinstall)
+npx prisma migrate deploy       # creates the tables
+npm run db:seed                 # BINUS courses, categories, subjects (+ sample accounts if SEED_SAMPLE_DATA=true)
+npm run resources:import        # checks every open-resource URL, publishes the ones that answer
+npm run dev                     # http://localhost:4000
 
-- One subscription: **Student Pass, Rp25,000 per 30 days**. It unlocks, reads and downloads every Pass note. Free notes stay free.
-- BombaNotes keeps 15% of Pass revenue. The other 85% (Rp21,250 per subscriber) goes into a creator pool.
-- Creator earnings shown on the dashboard are an **estimate**: the pool is split per download, assuming 5 downloads per subscriber per month (Rp4,250 each). It is not a real per-sale price.
-- Cancelling keeps access until the period ends. When the Pass expires, Pass notes lock again and show "Renew Pass".
+# 2. Frontend (second terminal, repo root)
+npm install
+npm run dev                     # http://localhost:5173 (proxies /api to :4000)
+```
 
-## Known prototype limits
+In development, emails are printed to the API log (`EMAIL_PROVIDER=console`) so you can click the verification link, and files are stored in `server/.storage` (`STORAGE_DRIVER=local`). Both drivers are refused when `NODE_ENV=production`.
 
-- Uploaded PDFs are not stored. Only the file name and size are saved (the UI says so).
-- Notes show hand-written sample pages, not real PDFs. "Download PDF" generates a PDF in the browser from those sample pages only, not the creator's full document.
-- Payment and the 30-day Pass are simulated. There is no auto-renew or real charge.
-- "Pending review" listings never go live; there is no moderation.
-- Ratings, downloads and seller earnings are all zero until the pilot launches. Nothing is paid out.
-- State lives in one browser's `localStorage`; it does not sync across devices.
+Create an admin (never possible through the public API):
+
+```bash
+cd server && ADMIN_PASSWORD='a-long-password' npm run admin:create -- --email you@example.com --name "Your Name"
+```
+
+### Database connection problems
+
+`npm run db:check` (in `server/`) shows what Node sees for your database host, times the connection and prints a verdict. It never prints the password.
+
+`ETIMEDOUT` from Prisma while the port is reachable is caused by Node's 250 ms per-address connect limit on slower or dual-stack (IPv4 + IPv6) networks. The API, seed and scripts raise it to 3000 ms and try IPv4 first (`src/lib/network.ts`). Override with `NET_CONNECT_ATTEMPT_TIMEOUT_MS` if needed. The API also logs `database reachable` (or a clear error) right after it starts.
+
+## Tests
+
+```bash
+npm test                 # frontend: 11 tests (routing guards, login, registration, marketplace states, upload validation)
+cd server && npm test    # API: 75 tests against a real PostgreSQL database (TEST_DATABASE_URL)
+```
+
+The API suite rebuilds the test database from the committed migrations, then covers registration, duplicate emails, login, logout, session expiry, password reset, email verification, CSRF, role checks, ownership, premium download protection, search/filters/pagination, favorites, verified reviews, PDF/DOCX validation, MIME spoofing, oversized files, signed-URL tampering, Duitku webhooks (valid, bad signature, duplicate, wrong amount, failed, pending), subscriptions, the resource importer, moderation and dashboards. CI (`.github/workflows/ci.yml`) runs both suites and fails if `schema.prisma` and the migrations drift apart.
+
+## Repository map
+
+| Path | What |
+| --- | --- |
+| `src/lib/api.ts` | API client (same-origin `/api`, CSRF header, signed uploads with progress) |
+| `src/lib/auth.tsx`, `src/App.tsx` | Session context and route guards (public / guest / auth / verified / contributor / admin) |
+| `src/pages/` | Landing, auth pages, dashboards, marketplace, note detail, reader, upload, library, payments, profile, settings, admin |
+| `server/src/modules/` | REST routes: auth, users, catalog, resources, notes, favorites, dashboard, admin, payments, notifications |
+| `server/src/services/` | Access rules, file inspection + PDF previews, Duitku gateway, payment fulfilment, storage, email |
+| `server/prisma/` | Schema, migrations, seed and reference data |
+| `server/data/resources.json` | Researched open resources with licenses and attribution |
+| `docs/` | Architecture audit, API reference, deployment guide, production checklist, open-resource notes, implementation report |
+
+## Documentation
+
+- [Architecture audit and decisions](docs/ARCHITECTURE_AUDIT.md)
+- [API reference](docs/API.md)
+- [Deploy the API to Google Cloud Run](docs/DEPLOY_CLOUD_RUN.md) (Dockerfile, Secret Manager, scripts)
+- [Deployment guide](docs/DEPLOYMENT.md) (Neon, Supabase, Resend, Duitku, Railway or Render, Vercel)
+- [Production checklist](docs/PRODUCTION_CHECKLIST.md)
+- [Open educational resources](docs/OPEN_RESOURCES.md)
+- [Implementation report](docs/IMPLEMENTATION_REPORT.md) (what was built, tests run, remaining configuration, known issues)

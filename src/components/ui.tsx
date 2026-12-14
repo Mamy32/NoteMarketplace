@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { Icon } from './Icon';
-import type { ListingStatus } from '../types';
+import type { NoteStatus } from '../types';
+import type { ApiError } from '../lib/api';
 
 export function Rating({ rating, count, size = 14 }: { rating: number; count: number; size?: number }) {
   if (!rating || !count) return <span className="text-[13px] text-ink-70">No reviews yet</span>;
@@ -15,8 +16,8 @@ export function Rating({ rating, count, size = 14 }: { rating: number; count: nu
 
 export function Avatar({ name, size = 36, tone = 0 }: { name: string; size?: number; tone?: number }) {
   const tones = ['#211C45', '#C23A24', '#1F8A6D', '#8A5A00', '#5B4DB1'];
-  const parts = name.trim().split(/\s+/);
-  const ini = (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2)).toUpperCase();
+  const parts = name.replace(/\[[^\]]*\]/g, '').replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
+  const ini = (parts.length > 1 ? parts[0]![0]! + parts[parts.length - 1]![0]! : (parts[0] ?? '?').slice(0, 2)).toUpperCase();
   return (
     <span
       aria-hidden="true"
@@ -28,9 +29,64 @@ export function Avatar({ name, size = 36, tone = 0 }: { name: string; size?: num
   );
 }
 
-export function StatusBadge({ status }: { status: ListingStatus }) {
-  const cls = status === 'Active' ? 'chip-mint' : status === 'Pending review' ? 'chip-sun' : 'chip-plain';
-  return <span className={`chip ${cls}`}>{status}</span>;
+const STATUS_LABEL: Record<NoteStatus, string> = { DRAFT: 'Draft', PENDING: 'Pending review', APPROVED: 'Published', REJECTED: 'Changes needed', ARCHIVED: 'Archived' };
+
+export function StatusBadge({ status }: { status: NoteStatus }) {
+  const cls = status === 'APPROVED' ? 'chip-mint' : status === 'PENDING' ? 'chip-sun' : status === 'REJECTED' ? 'chip-coral' : 'chip-plain';
+  return <span className={`chip ${cls}`}>{STATUS_LABEL[status]}</span>;
+}
+
+/** Full-width loading placeholder for a page section. */
+export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <div className="flex min-h-[160px] items-center justify-center text-sm text-ink-70" aria-busy="true">
+      <Spinner label={label} />
+    </div>
+  );
+}
+
+/** Error panel with a retry button. */
+export function ErrorState({ error, onRetry, title = 'Something went wrong' }: { error: ApiError | Error | null; onRetry?: () => void; title?: string }) {
+  return (
+    <div role="alert" className="mx-auto flex max-w-md flex-col items-center rounded-xl border-2 border-coral bg-coral-soft/60 px-6 py-8 text-center">
+      <Icon name="alert" size={28} className="text-coral-dark" />
+      <h2 className="mt-3 text-lg font-bold">{title}</h2>
+      <p className="mt-1 text-sm text-ink-90">{error?.message ?? 'Please try again.'}</p>
+      {onRetry && (
+        <button type="button" className="btn btn-outline mt-4" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Inline form-level error message. */
+export function FormError({ message }: { message?: string | null }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-lg border-2 border-[#B83A26] bg-coral-soft px-3 py-2 text-sm font-medium text-[#8A2A1B]">
+      <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+      {message}
+    </p>
+  );
+}
+
+export function Pagination({ page, totalPages, onPage }: { page: number; totalPages: number; onPage: (p: number) => void }) {
+  if (totalPages <= 1) return null;
+  return (
+    <nav aria-label="Pagination" className="mt-8 flex items-center justify-center gap-3">
+      <button type="button" className="btn btn-outline btn-sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <Icon name="arrowLeft" size={16} /> Previous
+      </button>
+      <span className="text-sm text-ink-70">
+        Page {page} of {totalPages}
+      </span>
+      <button type="button" className="btn btn-outline btn-sm" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>
+        Next <Icon name="arrowRight" size={16} />
+      </button>
+    </nav>
+  );
 }
 
 export function Spinner({ label }: { label?: string }) {

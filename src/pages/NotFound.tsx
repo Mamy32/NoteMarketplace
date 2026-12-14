@@ -14,7 +14,7 @@ export function NotFound() {
           </>
         }
       >
-        The link may be old, or the note may have been removed from this demo.
+        The link may be old, or the note may have been removed.
       </EmptyState>
     </main>
   );

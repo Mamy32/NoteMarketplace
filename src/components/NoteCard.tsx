@@ -1,124 +1,82 @@
-import { creatorById } from '../data';
-import { formatCount } from '../lib/format';
+import { formatCount, formatRp } from '../lib/format';
 import { Link } from '../lib/router';
-import { canAccess, isOwned, useAppState } from '../store/store';
-import type { Access, Note } from '../types';
+import type { NoteCardData } from '../types';
 import { BookmarkButton } from './BookmarkButton';
-import { Cover } from './Cover';
+import { Cover, coverOf } from './Cover';
 import { Icon } from './Icon';
 import { Rating } from './ui';
 
-export function PriceTag({ access, className = '' }: { access: Access; className?: string }) {
-  return access === 'free' ? (
-    <span className={`chip chip-mint ${className}`}>FREE</span>
-  ) : (
-    <span className={`chip chip-ink ${className}`}>PASS</span>
-  );
+export function PriceTag({ note, className = '' }: { note: Pick<NoteCardData, 'accessType' | 'price'>; className?: string }) {
+  return note.accessType === 'FREE' ? <span className={`chip chip-mint ${className}`}>FREE</span> : <span className={`chip chip-ink ${className}`}>{formatRp(note.price)} · PASS</span>;
 }
 
-function OwnedOrPrice({ note }: { note: Note }) {
-  const s = useAppState();
-  if (isOwned(note.id, s)) {
-    return canAccess(note.id, s) ? (
+function Badge({ note }: { note: NoteCardData }) {
+  if (note.isMine) return <span className="chip chip-plain">Your note</span>;
+  if (note.purchased)
+    return (
       <span className="chip chip-mint">
-        <Icon name="check" size={12} /> In library
+        <Icon name="check" size={12} /> Owned
       </span>
-    ) : (
-      <span className="chip chip-sun">Pass expired</span>
     );
-  }
-  if (note.creatorId === 'me') return <span className="chip chip-plain">Your note</span>;
-  return <PriceTag access={note.access} />;
+  return <PriceTag note={note} />;
 }
 
-interface Props {
-  note: Note;
-  variant?: 'card' | 'featured';
-}
-
-/** Marketplace card. The title link is stretched over the whole card; the bookmark sits above it. */
-export function NoteCard({ note, variant = 'card' }: Props) {
-  const creator = creatorById(note.creatorId);
-  const featured = variant === 'featured';
-
+/** Marketplace card. The title link is stretched over the whole card; the favorite button sits above it. */
+export function NoteCard({ note, onFavoriteChange }: { note: NoteCardData; onFavoriteChange?: (on: boolean) => void }) {
   return (
-    <article
-      className={`card group relative flex overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-lift ${
-        'h-full flex-col'
-      }`}
-    >
+    <article className="card group relative flex h-full flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-lift">
       <div
-        className={`relative flex items-center justify-center bg-paper-2 ${
-          featured ? 'flex-1 px-8 py-10' : 'px-10 pb-5 pt-6'
-        }`}
+        className="relative flex items-center justify-center bg-paper-2 px-10 pb-5 pt-6"
         style={{ backgroundImage: 'radial-gradient(rgba(33,28,69,.09) 1px, transparent 1.2px)', backgroundSize: '14px 14px' }}
       >
-        <div
-          className={`w-full transition duration-200 group-hover:-rotate-1 group-hover:scale-[1.02] ${featured ? 'max-w-[230px] -rotate-2' : 'max-w-[150px]'}`}
-          style={{ filter: 'drop-shadow(6px 8px 0 rgba(33,28,69,.16))' }}
-        >
-          <Cover note={note} />
+        <div className="w-full max-w-[150px] transition duration-200 group-hover:-rotate-1 group-hover:scale-[1.02]" style={{ filter: 'drop-shadow(6px 8px 0 rgba(33,28,69,.16))' }}>
+          <Cover note={coverOf(note)} />
         </div>
-        <div className="absolute right-3 top-3 z-10">
-          <BookmarkButton noteId={note.id} title={note.title} />
-        </div>
+        {!note.isMine && (
+          <div className="absolute right-3 top-3 z-10">
+            <BookmarkButton noteId={note.id} title={note.title} initial={!!note.isFavorite} onChange={onFavoriteChange} />
+          </div>
+        )}
         <div className="absolute bottom-3 left-3 z-10">
-          <OwnedOrPrice note={note} />
+          <Badge note={note} />
         </div>
       </div>
-
-      <div className={`flex flex-col p-4 ${featured ? 'sm:p-6' : 'flex-1'}`}>
+      <div className="flex flex-1 flex-col p-4">
         <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-70">
-          {note.courseCode}
-          {featured && <span className="ml-2 text-coral-dark">· New this term</span>}
+          {note.course.code} · {note.university.shortName ?? note.university.name}
         </p>
-        <h3 className={`mt-1 font-bold leading-snug ${featured ? 'text-2xl sm:text-[26px]' : 'clamp-2 text-[16px]'}`}>
-          <Link
-            to={`/note/${note.id}`}
-            className="outline-offset-4 after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl"
-          >
+        <h3 className="clamp-2 mt-1 text-[16px] font-bold leading-snug">
+          <Link to={`/note/${note.id}`} className="outline-offset-4 after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl">
             {note.title}
           </Link>
         </h3>
-        {featured && <p className="clamp-3 mt-3 text-[14px] leading-relaxed text-ink-70">{note.description}</p>}
         <p className="mt-2 text-[13px] text-ink-70">
-          by <span className="font-medium text-ink-90">{creator?.name ?? 'Student'}</span>
-          {featured && creator ? ` · ${creator.university}` : ''}
+          by <span className="font-medium text-ink-90">{note.author.fullName}</span>
         </p>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">
-          <Rating rating={note.rating} count={note.reviewCount} />
-          {note.downloads > 0 ? (
+          <Rating rating={note.ratingAvg} count={note.ratingCount} />
+          {note.downloadCount > 0 ? (
             <span className="inline-flex items-center gap-1 text-[13px] text-ink-70">
-              <Icon name="download" size={14} /> {formatCount(note.downloads)}
+              <Icon name="download" size={14} /> {formatCount(note.downloadCount)}
             </span>
           ) : (
             <span className="rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink">New</span>
           )}
+          {note.fileType && <span className="text-[12px] font-semibold text-ink-70">{note.fileType}</span>}
         </div>
-        {featured && (
-          <div className="mt-5 flex items-center gap-3">
-            <span className="btn btn-primary pointer-events-none">View note</span>
-            <PriceTag access={note.access} />
-          </div>
-        )}
       </div>
     </article>
   );
 }
 
-/** Compact horizontal row: used by "Continue studying". */
-export function NoteRow({ note, meta, action }: { note: Note; meta: string; action: React.ReactNode }) {
+export function NoteGrid({ notes }: { notes: NoteCardData[] }) {
   return (
-    <article className="card relative flex items-center gap-4 p-3 pr-4">
-      <div className="w-14 shrink-0 sm:w-16" style={{ filter: 'drop-shadow(3px 4px 0 rgba(33,28,69,.15))' }}>
-        <Cover note={note} mini />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="font-mono text-[11px] uppercase tracking-wider text-ink-70">{note.courseCode}</p>
-        <h3 className="clamp-2 text-[15px] font-bold leading-snug">{note.title}</h3>
-        <p className="mt-0.5 text-[13px] text-ink-70">{meta}</p>
-      </div>
-      <div className="relative z-10 shrink-0">{action}</div>
-    </article>
+    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {notes.map((n) => (
+        <li key={n.id}>
+          <NoteCard note={n} />
+        </li>
+      ))}
+    </ul>
   );
 }

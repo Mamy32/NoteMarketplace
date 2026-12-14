@@ -1,70 +1,50 @@
-import { ME_ID } from '../data';
-import { PASS_PRICE } from '../config';
+import { PASS_NAME } from '../config';
 import { formatRp } from '../lib/format';
 import { Link } from '../lib/router';
-import { acquireFree, acquireWithPass, canAccess, hasPass, isOwned, useAppState } from '../store/store';
-import type { Note } from '../types';
+import type { NoteDetailData } from '../types';
+import { DownloadButton } from './DownloadButton';
 import { Icon } from './Icon';
-import { useToast } from './Toast';
 
-/** The one place that decides which call-to-action a note shows. */
-export function AcquireAction({ note, block = false }: { note: Note; block?: boolean }) {
-  const s = useAppState();
-  const toast = useToast();
-  const owned = isOwned(note.id, s);
-  const w = block ? 'w-full' : '';
+const BASIS_LABEL: Record<string, string> = {
+  FREE: 'Free note',
+  OWNER: 'You wrote this note',
+  PURCHASE: 'You own this note',
+  SUBSCRIPTION: `Unlocked with your ${PASS_NAME}`,
+  ADMIN: 'Admin access',
+};
 
-  if (note.creatorId === ME_ID) {
+/** What the viewer can do with a note. The API decides access; this only reflects it. */
+export function AcquireAction({ note, onDownloaded }: { note: NoteDetailData; onDownloaded?: () => void }) {
+  const { viewer } = note;
+  if (viewer.access) {
     return (
-      <Link to="/dashboard" className={`btn btn-outline btn-lg ${w}`}>
-        Manage in dashboard
-      </Link>
-    );
-  }
-  if (owned && canAccess(note.id, s)) {
-    return (
-      <Link to={`/library?new=${note.id}`} className={`btn btn-dark btn-lg ${w}`}>
-        <Icon name="library" size={18} /> Open in library
-      </Link>
-    );
-  }
-  if (owned) {
-    // A Pass note whose Pass has run out.
-    return (
-      <Link to={`/subscribe?note=${note.id}`} className={`btn btn-primary btn-lg ${w}`}>
-        Renew Pass · {formatRp(PASS_PRICE)}/month
-      </Link>
-    );
-  }
-  if (note.access === 'free') {
-    return (
-      <button
-        type="button"
-        className={`btn btn-primary btn-lg ${w}`}
-        onClick={() => {
-          if (acquireFree(note.id)) toast(`“${note.title}” was added to My Library.`);
-        }}
-      >
-        <Icon name="download" size={18} /> Get free notes
-      </button>
-    );
-  }
-  if (hasPass(s)) {
-    return (
-      <button
-        type="button"
-        className={`btn btn-primary btn-lg ${w}`}
-        onClick={() => {
-          if (acquireWithPass(note.id)) toast(`“${note.title}” was added to My Library with your Pass.`);
-        }}
-      >
-        <Icon name="plus" size={18} /> Add to library with Pass
-      </button>
+      <div>
+        <p className="inline-flex items-center gap-2 font-display text-lg font-extrabold">
+          <Icon name="check" size={20} className="text-mint-dark" /> {BASIS_LABEL[viewer.access]}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {note.fileType === 'PDF' && (
+            <Link to={`/read/${note.id}`} className="btn btn-primary">
+              <Icon name="book" size={18} /> Read online
+            </Link>
+          )}
+          <DownloadButton noteId={note.id} label={`Download ${note.fileType ?? ''}`.trim()} className={note.fileType === 'PDF' ? 'btn btn-outline' : 'btn btn-primary'} onDone={onDownloaded} />
+        </div>
+      </div>
     );
   }
   return (
-    <Link to={`/subscribe?note=${note.id}`} className={`btn btn-primary btn-lg ${w}`}>
-      <Icon name="lock" size={18} /> Unlock with Pass · {formatRp(PASS_PRICE)}/month
-    </Link>
+    <div>
+      <p className="font-display text-3xl font-extrabold leading-none">{formatRp(note.price)}</p>
+      <p className="mt-1 text-sm text-ink-70">One-time purchase, or included in the {PASS_NAME}.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link to={`/checkout?purpose=NOTE_PURCHASE&noteId=${note.id}`} className="btn btn-primary">
+          <Icon name="lock" size={18} /> Buy this note
+        </Link>
+        <Link to={`/subscribe?next=${encodeURIComponent(`/note/${note.id}`)}`} className="btn btn-outline">
+          Get {PASS_NAME}
+        </Link>
+      </div>
+    </div>
   );
 }

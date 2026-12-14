@@ -1,62 +1,72 @@
-import { MAX_PDF_BYTES, MAX_PDF_MB } from '../config';
+import { ACCEPTED_FILES, MAX_UPLOAD_MB } from '../config';
 import { formatBytes } from './format';
-import type { SellDraft } from '../types';
 
-export const emptyDraft = (): SellDraft => ({
-  step: 0,
-  title: '',
-  university: '',
-  courseName: '',
-  courseCode: '',
-  semester: '',
-  category: '',
-  description: '',
-  topics: [],
-  pages: '',
-  file: null,
-  palette: 0,
-  access: 'pass',
-  rights: false,
-});
+export interface NoteForm {
+  title: string;
+  description: string;
+  courseId: string;
+  subjectId: string;
+  semester: string;
+  academicYear: string;
+  language: string;
+  tags: string;
+  accessType: 'FREE' | 'PREMIUM';
+  price: string;
+  coverPalette: number;
+}
 
 export type Errors = Record<string, string>;
 
-export function validateStep(step: number, d: SellDraft): Errors {
+export function currentAcademicYear(d = new Date()) {
+  // Indonesian academic years start around August/September.
+  const y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${y}/${y + 1}`;
+}
+
+export const emptyNoteForm = (): NoteForm => ({
+  title: '',
+  description: '',
+  courseId: '',
+  subjectId: '',
+  semester: '',
+  academicYear: currentAcademicYear(),
+  language: 'id',
+  tags: '',
+  accessType: 'FREE',
+  price: '',
+  coverPalette: 0,
+});
+
+export const parseTags = (s: string) =>
+  [...new Set(s.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 10);
+
+/** Client-side checks for fast feedback. The API re-validates everything. */
+export function validateNoteForm(f: NoteForm): Errors {
   const e: Errors = {};
-  if (step === 0) {
-    const t = d.title.trim();
-    if (t.length < 8) e.title = 'Give your note a descriptive title (at least 8 characters).';
-    else if (t.length > 100) e.title = 'Keep the title under 100 characters.';
-    if (!d.university) e.university = 'Choose your university.';
-    if (d.courseName.trim().length < 3) e.courseName = 'Enter the course name, e.g. Database Technology.';
-    if (!/^[A-Za-z]{2,5}\d{3,5}$/.test(d.courseCode.trim().replace(/\s+/g, ''))) e.courseCode = 'Use a course code like COMP6799 (letters, then digits).';
-    if (!d.semester) e.semester = 'Choose the semester you took the course.';
-    if (!d.category) e.category = 'Choose a subject category.';
-  }
-  if (step === 1) {
-    const len = d.description.trim().length;
-    if (len < 40) e.description = `Describe what is inside (at least 40 characters, you have ${len}).`;
-    else if (len > 600) e.description = 'Keep the description under 600 characters.';
-    if (d.topics.length < 3) e.topics = 'Add at least 3 topics so students can find your note.';
-    const pages = Number(d.pages);
-    if (!Number.isInteger(pages) || pages < 1 || pages > 500) e.pages = 'Enter the number of pages (1 to 500).';
-    if (!d.file) e.file = 'Choose the PDF you want to list.';
-  }
-  if (step === 2) {
-    if (!d.rights) e.rights = 'Please confirm you have the right to distribute these notes.';
+  const t = f.title.trim();
+  if (t.length < 8) e.title = 'Use at least 8 characters.';
+  else if (t.length > 120) e.title = 'Keep the title under 120 characters.';
+  const d = f.description.trim().length;
+  if (d < 40) e.description = `Describe what is inside in at least 40 characters (you have ${d}).`;
+  if (d > 2000) e.description = 'Keep the description under 2000 characters.';
+  if (!f.courseId) e.courseId = 'Choose a course.';
+  if (!f.subjectId) e.subjectId = 'Choose a subject.';
+  const sem = Number(f.semester);
+  if (!Number.isInteger(sem) || sem < 1 || sem > 14) e.semester = 'Choose a semester.';
+  if (!/^\d{4}\/\d{4}$/.test(f.academicYear) || Number(f.academicYear.slice(5)) !== Number(f.academicYear.slice(0, 4)) + 1) e.academicYear = 'Use the format 2025/2026.';
+  if (parseTags(f.tags).some((x) => x.length < 2 || x.length > 30)) e.tags = 'Each tag must be 2 to 30 characters.';
+  if (f.accessType === 'PREMIUM') {
+    const p = Number(f.price);
+    if (!Number.isInteger(p) || p < 10000 || p > 500000 || p % 1000 !== 0) e.price = 'Set a price between Rp10.000 and Rp500.000, in steps of Rp1.000.';
   }
   return e;
 }
 
-export function firstInvalidStep(d: SellDraft): number {
-  for (let s = 0; s < 3; s++) if (Object.keys(validateStep(s, d)).length) return s;
-  return -1;
-}
-
-export function checkPdf(file: { name: string; type: string; size: number }): string | null {
-  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-  if (!isPdf) return 'Only PDF files are accepted. Export your notes as a PDF and try again.';
+export function checkFile(file: { name: string; type: string; size: number }): string | null {
+  const ext = file.name.toLowerCase().split('.').pop() ?? '';
+  const expected = ACCEPTED_FILES[file.type as keyof typeof ACCEPTED_FILES];
+  if (!expected || expected !== ext) return 'Only PDF, DOCX and PPTX files are accepted.';
   if (file.size === 0) return 'That file is empty.';
-  if (file.size > MAX_PDF_BYTES) return `That file is ${formatBytes(file.size)}. The limit is ${MAX_PDF_MB} MB.`;
+  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) return `That file is ${formatBytes(file.size)}. The limit is ${MAX_UPLOAD_MB} MB.`;
   return null;
 }
